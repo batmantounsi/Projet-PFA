@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import Login    from './pages/Login'
 import Register from './pages/Register'
 import Profile  from './pages/Profile'
+import Feed from './pages/Feed'
 
 // Redirects to /profile if already logged in
 function PublicRoute({ children }) {
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/profile" element={
           <PrivateRoute><Profile /></PrivateRoute>
         } />
+        <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
       </Routes>
     </BrowserRouter>
   )

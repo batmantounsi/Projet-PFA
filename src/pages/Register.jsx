@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate, Link } from 'react-router-dom'
+import { useTheme } from '../context/ThemeContext'
 
 const FILIERES = [
   'Licence Informatique',
@@ -25,6 +26,7 @@ export default function Register() {
   const [error,    setError]    = useState(null)
   const [success,  setSuccess]  = useState(false)
   const [loading,  setLoading]  = useState(false)
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
 
   const handleRegister = async (e) => {
@@ -53,7 +55,11 @@ export default function Register() {
       <div className="uni-orb uni-orb-blue"   style={{ width: 500, height: 500, top: -150, left: -150 }} />
       <div className="uni-orb uni-orb-orange" style={{ width: 350, height: 350, bottom: -100, right: -100 }} />
       <div className="uni-grid" />
-
+      <button className="uni-theme-btn" onClick={toggle}
+        title="Changer le thème"
+        style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+        {theme === 'dark' ? '☀️' : '🌙'}
+      </button>
       <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 420, padding: '48px 40px', textAlign: 'center' }}>
         <div style={{ fontSize: 52, marginBottom: 20 }}>🎉</div>
         <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 24, color: 'var(--text)', marginBottom: 10 }}>
@@ -82,6 +88,12 @@ export default function Register() {
       <div className="uni-orb uni-orb-orange" style={{ width: 380, height: 380, bottom: -100, left: -80  }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 260, height: 260, top: '30%', left: '62%'  }} />
       <div className="uni-grid" />
+
+      <button className="uni-theme-btn" onClick={toggle}
+        title="Changer le thème"
+        style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+        {theme === 'dark' ? '☀️' : '🌙'}
+      </button>
 
       <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 480, padding: '40px 40px 36px' }}>
 
