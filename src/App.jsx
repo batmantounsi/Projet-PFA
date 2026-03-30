@@ -4,18 +4,16 @@ import { ThemeProvider } from './context/ThemeContext'
 import Login    from './pages/Login'
 import Register from './pages/Register'
 import Profile  from './pages/Profile'
-import Feed     from './pages/Feed'
-import Incidents from './pages/Incidents' 
-import Freelance from './pages/Freelance' 
-import Messages from './pages/Messages'
+import Feed from './pages/Feed'
 
+// Redirects to /profile if already logged in
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
   return user ? <Navigate to="/profile" replace /> : children
 }
 
-
+// Redirects to / if not logged in
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
@@ -46,18 +44,7 @@ function AppRoutes() {
         <Route path="/profile" element={
           <PrivateRoute><Profile /></PrivateRoute>
         } />
-        <Route path="/feed" element={
-          <PrivateRoute><Feed /></PrivateRoute>
-        } />
-        
-        <Route path="/incidents" element={
-          <PrivateRoute><Incidents /></PrivateRoute>
-        } />
-        <Route path="/freelance" element={
-          <PrivateRoute><Freelance /></PrivateRoute>
-        } />
-
-        <Route path="/messages" element={<PrivateRoute><Messages /></PrivateRoute>} />
+        <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
       </Routes>
     </BrowserRouter>
   )
