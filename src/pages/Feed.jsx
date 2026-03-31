@@ -236,7 +236,7 @@ export default function Feed() {
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                  </div>
                  <input 
-                    type="text" placeholder="Incident title (e.g., Broken projector in Amphi A)..." 
+                    type="text" placeholder="Write report..." 
                     value={reportTitle}
                     onFocus={() => setIsComposingReport(true)} 
                     onChange={(e) => setReportTitle(e.target.value)}
@@ -253,7 +253,7 @@ export default function Feed() {
                   >
                     <option value="Hardware Failure">Hardware Failure</option>
                     <option value="Teacher Absence">Teacher Absence</option>
-                    <option value="Facility Issue">Facility Issue</option>
+                    <option value="Campus Issue">Campus Issue</option>
                     <option value="Other">Other</option>
                  </select>
                  <textarea 
@@ -313,7 +313,7 @@ export default function Feed() {
             
             reports.length === 0 ? (
                <div className={`p-10 rounded-3xl text-center border-2 border-dashed ${isDark ? 'border-gray-800 bg-gray-900/20' : 'border-gray-200 bg-gray-50'}`}>
-                 <p className="font-medium opacity-60">All clear! No incidents reported on campus.</p>
+                 <p className="font-medium opacity-60">All clear! No incidents reported.</p>
                </div>
             ) : (
               reports.map(report => {

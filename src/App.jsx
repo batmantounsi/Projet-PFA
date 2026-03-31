@@ -5,6 +5,7 @@ import Login    from './pages/Login'
 import Register from './pages/Register'
 import Profile  from './pages/Profile'
 import Feed from './pages/Feed'
+import Admin from './pages/Admin'
 
 // Redirects to /profile if already logged in
 function PublicRoute({ children }) {
@@ -45,6 +46,7 @@ function AppRoutes() {
           <PrivateRoute><Profile /></PrivateRoute>
         } />
         <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
+        <Route path="/admin" element={<Admin />} />
       </Routes>
     </BrowserRouter>
   )
