@@ -11,6 +11,21 @@ export default function CommentSection({ postId, user, isDark }) {
   // Lazy Loading: S'exécute uniquement quand le composant est affiché
   useEffect(() => {
     fetchComments()
+    // Listen ONLY for comments belonging to this specific post
+    const subscription = supabase
+      .channel(`comments_channel_${postId}`)
+      .on(
+        'postgres_changes', 
+        { event: '*', schema: 'public', table: 'comments', filter: `post_id=eq.${postId}` }, 
+        () => {
+          fetchComments()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(subscription)
+    }
   }, [postId])
 
   const fetchComments = async () => {

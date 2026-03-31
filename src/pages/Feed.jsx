@@ -12,11 +12,11 @@ const timeAgo = (dateString) => {
   const hours = Math.round(minutes / 60);
   const days = Math.round(hours / 24);
 
-  if (seconds < 60) return "À l'instant";
-  if (minutes < 60) return `Il y a ${minutes} min`;
-  if (hours < 24) return `Il y a ${hours}h`;
-  if (days === 1) return "Hier";
-  return date.toLocaleDateString('fr-FR');
+  if (seconds < 60) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString('en-US');
 }
 
 export default function Feed() {
@@ -24,97 +24,143 @@ export default function Feed() {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
   
-  const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [sortBy, setSortBy] = useState('recent') 
   
+  const [posts, setPosts] = useState([])
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [file, setFile] = useState(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isComposing, setIsComposing] = useState(false)
+  const [isSubmittingPost, setIsSubmittingPost] = useState(false)
+  const [isComposingPost, setIsComposingPost] = useState(false)
   const fileInputRef = useRef(null)
-  
   const [expandedPosts, setExpandedPosts] = useState({})
-  const [sortBy, setSortBy] = useState('recent') 
-  
+
+  const [reports, setReports] = useState([])
+  const [reportType, setReportType] = useState('Hardware Failure')
+  const [reportTitle, setReportTitle] = useState('')
+  const [reportDescription, setReportDescription] = useState('')
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false)
+  const [isComposingReport, setIsComposingReport] = useState(false) // Added state for smooth expansion
+
   const toggleComments = (postId) => {
     setExpandedPosts(prev => ({ ...prev, [postId]: !prev[postId] }))
   }
 
   useEffect(() => {
     fetchPosts()
+    fetchReports()
+
+    // 🔴 THE GLOBAL REAL-TIME SUBSCRIPTION 🔴
+    const subscription = supabase
+      .channel('global_feed_channel')
+      // Listen to Radar Reports & Verifications
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => { fetchReports() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'report_votes' }, () => { fetchReports() })
+      // Listen to Standard Posts & Upvotes/Downvotes
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => { fetchPosts() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'votes' }, () => { fetchPosts() })
+      .subscribe()
+
+    return () => { supabase.removeChannel(subscription) }
   }, [])
 
   const fetchPosts = async () => {
     const { data, error } = await supabase
       .from('posts')
-      .select(`
-        *,
-        profiles:author_id (full_name, filiere, avatar_url),
-        votes (user_id, vote_type)
-      `)
+      .select(`*, profiles:author_id (full_name, filiere, avatar_url), votes (user_id, vote_type)`)
       .order('created_at', { ascending: false })
-
-    if (error) console.error("Erreur :", error)
-    else setPosts(data || [])
-    
+    if (!error) setPosts(data || [])
     setTimeout(() => setLoading(false), 300)
+  }
+
+  const fetchReports = async () => {
+    const { data, error } = await supabase
+      .from('reports')
+      .select(`*, profiles:author_id (full_name, avatar_url), report_votes (user_id, vote_type)`)
+      .order('created_at', { ascending: false })
+    if (!error) setReports(data || [])
   }
 
   const handleCreatePost = async (e) => {
     e.preventDefault()
     if (!title.trim()) return
-    setIsSubmitting(true)
+    setIsSubmittingPost(true)
     let fileUrl = null
 
     if (file) {
       const fileExt = file.name.split('.').pop()
       const fileName = `${Math.random()}.${fileExt}`
       const filePath = `${user.id}/${fileName}`
-
       const { error: uploadError } = await supabase.storage.from('post_files').upload(filePath, file)
-      if (uploadError) { alert("Erreur lors de l'upload."); setIsSubmitting(false); return }
-      
+      if (uploadError) { alert("Upload error."); setIsSubmittingPost(false); return }
       const { data: publicUrlData } = supabase.storage.from('post_files').getPublicUrl(filePath)
       fileUrl = publicUrlData.publicUrl
     }
 
     const { error } = await supabase.from('posts').insert([{ author_id: user.id, title, content, file_url: fileUrl }])
-
     if (!error) {
-      setTitle(''); setContent(''); setFile(null); setIsComposing(false);
+      setTitle(''); setContent(''); setFile(null); setIsComposingPost(false);
       if (fileInputRef.current) fileInputRef.current.value = ''
-      setLoading(true) 
-      fetchPosts()
+      setLoading(true); fetchPosts();
     }
-    setIsSubmitting(false)
+    setIsSubmittingPost(false)
   }
 
   const handleVote = async (postId, currentVote, voteValue) => {
-    setPosts(currentPosts =>
-      currentPosts.map(post => {
-        if (post.id !== postId) return post;
-        let newVotes = [...(post.votes || [])];
-        const existingVoteIndex = newVotes.findIndex(v => v.user_id === user.id);
+    setPosts(currentPosts => currentPosts.map(post => {
+      if (post.id !== postId) return post;
+      let newVotes = [...(post.votes || [])];
+      const existingVoteIndex = newVotes.findIndex(v => v.user_id === user.id);
+      if (currentVote === voteValue) { if (existingVoteIndex > -1) newVotes.splice(existingVoteIndex, 1); } 
+      else if (currentVote !== 0) { if (existingVoteIndex > -1) newVotes[existingVoteIndex].vote_type = voteValue; } 
+      else { newVotes.push({ user_id: user.id, vote_type: voteValue }); }
+      return { ...post, votes: newVotes };
+    }));
 
-        if (currentVote === voteValue) {
-          if (existingVoteIndex > -1) newVotes.splice(existingVoteIndex, 1);
-        } else if (currentVote !== 0) {
-          if (existingVoteIndex > -1) newVotes[existingVoteIndex].vote_type = voteValue;
-        } else {
-          newVotes.push({ user_id: user.id, vote_type: voteValue });
-        }
-        return { ...post, votes: newVotes };
-      })
-    );
+    if (currentVote === voteValue) await supabase.from('votes').delete().match({ post_id: postId, user_id: user.id });
+    else if (currentVote !== 0) await supabase.from('votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
+    else await supabase.from('votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
+  }
 
-    if (currentVote === voteValue) {
-      await supabase.from('votes').delete().match({ post_id: postId, user_id: user.id });
-    } else if (currentVote !== 0) {
-      await supabase.from('votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
-    } else {
-      await supabase.from('votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
+  const handleReportVote = async (reportId, currentVote, voteValue) => {
+    setReports(currentReports => currentReports.map(report => {
+      if (report.id !== reportId) return report;
+      let newVotes = [...(report.report_votes || [])];
+      const existingVoteIndex = newVotes.findIndex(v => v.user_id === user.id);
+      
+      if (currentVote === voteValue) {
+        if (existingVoteIndex > -1) newVotes.splice(existingVoteIndex, 1);
+      } else if (currentVote !== null) {
+        if (existingVoteIndex > -1) newVotes[existingVoteIndex].vote_type = voteValue;
+      } else {
+        newVotes.push({ user_id: user.id, vote_type: voteValue });
+      }
+      return { ...report, report_votes: newVotes };
+    }));
+
+    if (currentVote === voteValue) await supabase.from('report_votes').delete().match({ report_id: reportId, user_id: user.id });
+    else if (currentVote !== null) await supabase.from('report_votes').update({ vote_type: voteValue }).match({ report_id: reportId, user_id: user.id });
+    else await supabase.from('report_votes').insert({ report_id: reportId, user_id: user.id, vote_type: voteValue });
+  }
+
+  const handleCreateReport = async (e) => {
+    e.preventDefault()
+    if (!reportTitle.trim() || !reportDescription.trim()) return
+    setIsSubmittingReport(true)
+    const { error } = await supabase.from('reports').insert([{
+      author_id: user.id, 
+      type: reportType, 
+      title: reportTitle, 
+      description: reportDescription
+    }])
+    if (!error) {
+      setReportTitle(''); 
+      setReportDescription(''); 
+      setReportType('Hardware Failure'); 
+      setIsComposingReport(false);
     }
+    setIsSubmittingReport(false)
   }
 
   const sortedPosts = [...posts].sort((a, b) => {
@@ -127,12 +173,9 @@ export default function Feed() {
     return new Date(b.created_at) - new Date(a.created_at);
   });
 
-  // --- PREMIUM SKELETON WITH SHIMMER ---
   const PostSkeleton = () => (
     <div className={`relative overflow-hidden p-6 sm:p-8 rounded-3xl border ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
-      {/* The Shimmer Overlay */}
       <div className={`absolute inset-0 z-10 animate-shimmer ${isDark ? 'bg-gradient-to-r from-transparent via-white/[0.03] to-transparent' : 'bg-gradient-to-r from-transparent via-black/[0.03] to-transparent'}`}></div>
-      
       <div className="flex items-center gap-3 mb-5 relative z-0">
         <div className={`w-11 h-11 rounded-full ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
         <div className="flex flex-col gap-2">
@@ -143,10 +186,6 @@ export default function Feed() {
       <div className={`h-5 w-2/3 rounded-full mb-4 relative z-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
       <div className={`h-3 w-full rounded-full mb-2 relative z-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
       <div className={`h-3 w-4/5 rounded-full mb-6 relative z-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
-      <div className="flex gap-4 relative z-0">
-        <div className={`h-8 w-20 rounded-full ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
-        <div className={`h-8 w-28 rounded-full ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
-      </div>
     </div>
   );
 
@@ -156,132 +195,266 @@ export default function Feed() {
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-10 w-full flex flex-col gap-8 animate-smooth-appear">
         
-        {/* Compose Box */}
+        {/* --- DYNAMIC COMPOSE BOX --- */}
         <div className={`rounded-3xl border transition-all duration-300 overflow-hidden ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
-          <form onSubmit={handleCreatePost} className="flex flex-col">
-            <input 
-              type="text" placeholder="Partage une question, un cours, une idée..." value={title}
-              onFocus={() => setIsComposing(true)} onChange={(e) => setTitle(e.target.value)}
-              className={`w-full p-6 text-lg font-medium focus:outline-none bg-transparent transition-colors ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
-            />
-            <div className={`transition-all duration-300 ease-in-out px-6 ${isComposing || title ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
-              <textarea 
-                placeholder="Ajoute du contexte ou des détails..." value={content} onChange={(e) => setContent(e.target.value)} rows={3}
-                className={`w-full p-4 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-purple-500/50 transition resize-none text-sm mb-4 ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
+          {sortBy !== 'reports' ? (
+            <form onSubmit={handleCreatePost} className="flex flex-col">
+              <input 
+                type="text" placeholder="Share a question, course, or idea..." value={title}
+                onFocus={() => setIsComposingPost(true)} onChange={(e) => setTitle(e.target.value)}
+                className={`w-full p-6 text-lg font-medium focus:outline-none bg-transparent transition-colors ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
               />
-              <div className="flex justify-between items-center flex-wrap gap-4">
-                <div className="flex items-center gap-2">
-                  <input type="file" accept=".pdf" onChange={(e) => setFile(e.target.files[0])} ref={fileInputRef} className="hidden" id="file-upload" />
-                  <label htmlFor="file-upload" className={`cursor-pointer px-4 py-2.5 rounded-full text-sm font-semibold transition-all flex items-center gap-2 ${isDark ? 'bg-purple-500/10 text-purple-400 hover:bg-purple-500/20' : 'bg-purple-50 text-purple-600 hover:bg-purple-100'}`}>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
-                    {file ? file.name : 'Joindre un PDF'}
-                  </label>
-                  {file && <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition">✕</button>}
-                </div>
-                <div className="flex items-center gap-3">
-                  {isComposing && !title && <button type="button" onClick={() => setIsComposing(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Annuler</button>}
-                  <button type="submit" disabled={isSubmitting || !title.trim()} className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md shadow-purple-500/20">
-                    {isSubmitting ? 'Publication...' : 'Publier'}
-                  </button>
+              <div className={`transition-all duration-300 ease-in-out px-6 ${isComposingPost || title ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+                <textarea 
+                  placeholder="Add context or details..." value={content} onChange={(e) => setContent(e.target.value)} rows={3}
+                  className={`w-full p-4 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-purple-500/50 transition resize-none text-sm mb-4 ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
+                />
+                <div className="flex justify-between items-center flex-wrap gap-4">
+                  <div className="flex items-center gap-2">
+                    <input type="file" accept=".pdf" onChange={(e) => setFile(e.target.files[0])} ref={fileInputRef} className="hidden" id="file-upload" />
+                    <label htmlFor="file-upload" className={`cursor-pointer px-4 py-2.5 rounded-full text-sm font-semibold transition-all flex items-center gap-2 ${isDark ? 'bg-purple-500/10 text-purple-400 hover:bg-purple-500/20' : 'bg-purple-50 text-purple-600 hover:bg-purple-100'}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
+                      {file ? file.name : 'Attach PDF'}
+                    </label>
+                    {file && <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition">✕</button>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {isComposingPost && !title && <button type="button" onClick={() => setIsComposingPost(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Cancel</button>}
+                    <button type="submit" disabled={isSubmittingPost || !title.trim()} className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md shadow-purple-500/20">
+                      {isSubmittingPost ? 'Posting...' : 'Post'}
+                    </button>
+                  </div>
                 </div>
               </div>
+            </form>
+          ) : (
+            /* --- REDESIGNED SMART COMPOSE FOR REPORTS --- */
+          <form onSubmit={handleCreateReport} className="flex flex-col">
+            {/* FIXED: Changed px-6 pt-6 pb-2 to p-6 to perfectly match the standard post box size */}
+            <div className="flex items-center gap-3 p-6">
+                 <div className={`flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 ${isDark ? 'bg-red-500/20 text-red-400' : 'bg-red-100 text-red-600'}`}>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                 </div>
+                 <input 
+                    type="text" placeholder="Incident title (e.g., Broken projector in Amphi A)..." 
+                    value={reportTitle}
+                    onFocus={() => setIsComposingReport(true)} 
+                    onChange={(e) => setReportTitle(e.target.value)}
+                    className={`w-full text-lg font-medium focus:outline-none bg-transparent transition-colors ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
+                  />
+              </div>
+
+              <div className={`transition-all duration-300 ease-in-out px-6 ${isComposingReport || reportTitle ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+               {/* FIXED: Removed the top margin (mt-2) to compensate for the larger padding above */}
+               <div className="flex flex-col sm:flex-row gap-4 mb-4">
+                  <select 
+                    value={reportType} onChange={(e) => setReportType(e.target.value)}
+                    className={`sm:w-1/3 p-3.5 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-red-500/50 transition-all cursor-pointer text-sm font-medium ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`}
+                  >
+                    <option value="Hardware Failure">Hardware Failure</option>
+                    <option value="Teacher Absence">Teacher Absence</option>
+                    <option value="Facility Issue">Facility Issue</option>
+                    <option value="Other">Other</option>
+                 </select>
+                 <textarea 
+                    placeholder="Briefly describe what's wrong..." value={reportDescription} onChange={(e) => setReportDescription(e.target.value)} rows={1}
+                    className={`flex-1 p-3.5 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-red-500/50 transition resize-none text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
+                  />
+               </div>
+               
+               <div className="flex justify-end items-center gap-3">
+                  {isComposingReport && !reportTitle && <button type="button" onClick={() => setIsComposingReport(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Cancel</button>}
+                  <button type="submit" disabled={isSubmittingReport || !reportTitle.trim() || !reportDescription.trim()} className="bg-red-500 hover:bg-red-400 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md shadow-red-500/20">
+                    {isSubmittingReport ? 'Posting...' : 'Post'}
+                  </button>
+               </div>
             </div>
           </form>
+          )}
         </div>
 
-        {/* --- PREMIUM SORT CONTROLS --- */}
-        <div className="flex items-center gap-2 px-2 -mb-2">
-          <button onClick={() => setSortBy('recent')} className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all ${sortBy === 'recent' ? (isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-700') : 'opacity-50 hover:opacity-100'}`}>
+        {/* --- PREMIUM SEGMENTED CONTROL (FILTER TABS) --- */}
+        <div className={`flex p-1 rounded-2xl w-full sm:w-auto self-start ${isDark ? 'bg-[#11131A] border border-gray-800/60' : 'bg-gray-100/70 border border-gray-200/50'}`}>
+          <button 
+            onClick={() => setSortBy('recent')} 
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'recent' ? (isDark ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'bg-white text-purple-700 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+          >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            Récent
+            Recent
           </button>
-          <button onClick={() => setSortBy('popular')} className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all ${sortBy === 'popular' ? (isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-700') : 'opacity-50 hover:opacity-100'}`}>
+          
+          <button 
+            onClick={() => setSortBy('popular')} 
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'popular' ? (isDark ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'bg-white text-purple-700 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+          >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
-            Populaire
+            Popular
+          </button>
+          
+          <div className={`w-px my-2 mx-1 ${isDark ? 'bg-gray-800' : 'bg-gray-300'}`}></div>
+          
+          <button 
+            onClick={() => setSortBy('reports')} 
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'reports' ? (isDark ? 'bg-red-500/20 text-red-400 shadow-sm' : 'bg-white text-red-600 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+          >
+            <span className="relative flex h-2 w-2">
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${sortBy === 'reports' ? 'bg-red-400' : 'bg-gray-400'}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${sortBy === 'reports' ? 'bg-red-500' : 'bg-gray-500'}`}></span>
+            </span>
+            Reports
           </button>
         </div>
 
-        {/* Post List */}
-        <div className="flex flex-col gap-6">
+        {/* --- DYNAMIC FEED LIST (KEY TRICK TRIGGERS ANIMATION ON SWITCH) --- */}
+        <div key={sortBy} className="flex flex-col gap-6 animate-smooth-appear">
           {loading ? (
-            <>
-              <PostSkeleton />
-              <PostSkeleton />
-              <PostSkeleton />
-            </>
-          ) : sortedPosts.length === 0 ? (
-            <div className="text-center py-20 opacity-40 font-medium">Le feed est vide. Lance la première discussion !</div>
-          ) : (
-            sortedPosts.map(post => {
-              const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
-              const userVote = post.votes?.find(v => v.user_id === user?.id)?.vote_type || 0;
-              const isExpanded = expandedPosts[post.id];
+            <><PostSkeleton /><PostSkeleton /><PostSkeleton /></>
+          ) : sortBy === 'reports' ? (
+            
+            reports.length === 0 ? (
+               <div className={`p-10 rounded-3xl text-center border-2 border-dashed ${isDark ? 'border-gray-800 bg-gray-900/20' : 'border-gray-200 bg-gray-50'}`}>
+                 <p className="font-medium opacity-60">All clear! No incidents reported on campus.</p>
+               </div>
+            ) : (
+              reports.map(report => {
+                const yesVotes = report.report_votes?.filter(v => v.vote_type === true).length || 0;
+                const noVotes = report.report_votes?.filter(v => v.vote_type === false).length || 0;
+                const totalVotes = yesVotes + noVotes;
+                const yesPercent = totalVotes > 0 ? Math.round((yesVotes / totalVotes) * 100) : 0;
+                const noPercent = totalVotes > 0 ? Math.round((noVotes / totalVotes) * 100) : 0;
+                
+                const userVoteObj = report.report_votes?.find(v => v.user_id === user?.id);
+                const userVote = userVoteObj ? userVoteObj.vote_type : null; 
 
-              return (
-                <article key={post.id} className={`p-6 sm:p-8 rounded-3xl border transition-all duration-300 hover:shadow-lg ${isDark ? 'bg-[#11131A] border-gray-800/60 hover:border-gray-700' : 'bg-white border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:border-gray-200'}`}>
-                  
-                  <div className="flex justify-between items-start mb-5">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
-                        {post.profiles?.full_name?.charAt(0).toUpperCase() || 'E'}
-                      </div>
+                return (
+                  <article key={report.id} className={`relative overflow-hidden p-6 sm:p-8 rounded-3xl border transition-all ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)]'}`}>
+                    
+                    <div className="flex justify-between items-start mb-4">
                       <div>
-                        <p className="font-bold text-[15px]">{post.profiles?.full_name || 'Utilisateur inconnu'}</p>
-                        <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'Filière non précisée'}</p>
+                        <div className="flex items-center gap-3 mb-1">
+                          <span className="text-sm font-bold text-red-500 opacity-90">{report.type}</span>
+                        </div>
+                        <h3 className="text-xl font-bold font-syne leading-tight mt-1">{report.title}</h3>
                       </div>
+                      <span className="text-xs font-medium opacity-40">{timeAgo(report.created_at)}</span>
                     </div>
-                    <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
-                  </div>
 
-                  <h3 className="text-xl font-bold font-syne mb-3 leading-tight">{post.title}</h3>
-                  {post.content && <p className={`text-[15px] leading-relaxed mb-5 whitespace-pre-wrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{post.content}</p>}
+                    <p className={`text-[15px] leading-relaxed mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{report.description}</p>
+                    
+                    <div className="flex items-center gap-2 text-xs font-medium opacity-50 mb-6">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                      Reported by <span className="font-bold">{report.profiles?.full_name || 'Anonymous'}</span>
+                    </div>
 
-                  {post.file_url && (
-                    <a href={post.file_url} target="_blank" rel="noopener noreferrer" className={`mb-5 p-4 rounded-2xl border flex items-center gap-4 transition-all group ${isDark ? 'bg-[#07090F] border-gray-800 hover:border-purple-500/30' : 'bg-gray-50 border-gray-200 hover:border-purple-200 hover:bg-purple-50/50'}`}>
-                      <div className={`p-3 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-100 text-purple-600'}`}>
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold group-hover:text-purple-500 transition-colors">Document PDF joint</p>
-                        <p className="text-xs opacity-50 mt-0.5">Cliquer pour ouvrir et télécharger</p>
-                      </div>
-                    </a>
-                  )}
-
-                  <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center gap-6">
-                      <div className={`flex items-center rounded-full border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-                        <button onClick={() => handleVote(post.id, userVote, 1)} className={`p-2 px-3 transition-colors rounded-l-full ${userVote === 1 ? 'text-emerald-500 bg-emerald-500/10' : 'hover:text-emerald-500 hover:bg-emerald-500/5'}`}>
-                          <svg className="w-5 h-5" fill={userVote === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg>
-                        </button>
-                        <span className={`font-bold text-sm px-1 min-w-[24px] text-center ${userVote === 1 ? 'text-emerald-500' : userVote === -1 ? 'text-red-500' : ''}`}>
-                          {score}
-                        </span>
-                        <button onClick={() => handleVote(post.id, userVote, -1)} className={`p-2 px-3 transition-colors rounded-r-full ${userVote === -1 ? 'text-red-500 bg-red-500/10' : 'hover:text-red-500 hover:bg-red-500/5'}`}>
-                          <svg className="w-5 h-5" fill={userVote === -1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path></svg>
-                        </button>
+                    {/* --- REFINED VERIFICATION WIDGET --- */}
+                    <div className={`mt-2 p-5 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+                      <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-60 mb-4">
+                         <span>Community Verification</span>
+                         <span>{totalVotes} Votes</span>
                       </div>
                       
-                      <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold ${isExpanded ? 'opacity-100 text-purple-500' : 'opacity-60 hover:opacity-100 hover:text-blue-500'}`}>
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-                          Commenter
-                      </button>
+                      {totalVotes > 0 && (
+                         <div className={`w-full h-2 rounded-full flex overflow-hidden mb-4 ${isDark ? 'bg-gray-800' : 'bg-gray-200'}`}>
+                             <div style={{ width: `${yesPercent}%` }} className="bg-emerald-500 transition-all duration-700 ease-out"></div>
+                             <div style={{ width: `${noPercent}%` }} className="bg-red-500 transition-all duration-700 ease-out"></div>
+                         </div>
+                      )}
+
+                      <div className="flex items-center gap-3">
+                         <button 
+                            onClick={() => handleReportVote(report.id, userVote, true)} 
+                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border ${userVote === true ? 'bg-emerald-500 text-white border-emerald-500' : isDark ? 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10' : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'}`}
+                          >
+                            YES {totalVotes > 0 && `(${yesPercent}%)`}
+                         </button>
+                         <button 
+                            onClick={() => handleReportVote(report.id, userVote, false)} 
+                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border ${userVote === false ? 'bg-red-500 text-white border-red-500' : isDark ? 'bg-red-500/5 text-red-500 border-red-500/20 hover:bg-red-500/10' : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'}`}
+                          >
+                            NO {totalVotes > 0 && `(${noPercent}%)`}
+                         </button>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })
+            )
+          ) : (
+            // POSTS RENDERING
+            sortedPosts.length === 0 ? (
+              <div className="text-center py-20 opacity-40 font-medium">The feed is empty. Start the first discussion!</div>
+            ) : (
+              sortedPosts.map(post => {
+                const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
+                const userVote = post.votes?.find(v => v.user_id === user?.id)?.vote_type || 0;
+                const isExpanded = expandedPosts[post.id];
+
+                return (
+                  <article key={post.id} className={`p-6 sm:p-8 rounded-3xl border transition-all duration-300 hover:shadow-lg ${isDark ? 'bg-[#11131A] border-gray-800/60 hover:border-gray-700' : 'bg-white border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:border-gray-200'}`}>
+                    
+                    <div className="flex justify-between items-start mb-5">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
+                          {post.profiles?.full_name?.charAt(0).toUpperCase() || 'E'}
+                        </div>
+                        <div>
+                          <p className="font-bold text-[15px]">{post.profiles?.full_name || 'Unknown User'}</p>
+                          <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'No major specified'}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
                     </div>
 
-                    <div className={`transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-                         <button onClick={() => toggleComments(post.id)} className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Masquer</button>
-                    </div>
-                  </div>
+                    <h3 className="text-xl font-bold font-syne mb-3 leading-tight">{post.title}</h3>
+                    {post.content && <p className={`text-[15px] leading-relaxed mb-5 whitespace-pre-wrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{post.content}</p>}
 
-                  <div className={`grid transition-all duration-300 ease-in-out ${isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                    <div className="overflow-hidden">
-                       {isExpanded && <CommentSection postId={post.id} user={user} isDark={isDark} />}
-                    </div>
-                  </div>
+                    {post.file_url && (
+                      <a href={post.file_url} target="_blank" rel="noopener noreferrer" className={`mb-5 p-4 rounded-2xl border flex items-center gap-4 transition-all group ${isDark ? 'bg-[#07090F] border-gray-800 hover:border-purple-500/30' : 'bg-gray-50 border-gray-200 hover:border-purple-200 hover:bg-purple-50/50'}`}>
+                        <div className={`p-3 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-100 text-purple-600'}`}>
+                          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold group-hover:text-purple-500 transition-colors">Attached PDF Document</p>
+                          <p className="text-xs opacity-50 mt-0.5">Click to view or download</p>
+                        </div>
+                      </a>
+                    )}
 
-                </article>
-              )
-            })
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex items-center gap-6">
+                        <div className={`flex items-center rounded-full border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+                          <button onClick={() => handleVote(post.id, userVote, 1)} className={`p-2 px-3 transition-colors rounded-l-full ${userVote === 1 ? 'text-emerald-500 bg-emerald-500/10' : 'hover:text-emerald-500 hover:bg-emerald-500/5'}`}>
+                            <svg className="w-5 h-5" fill={userVote === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg>
+                          </button>
+                          <span className={`font-bold text-sm px-1 min-w-[24px] text-center ${userVote === 1 ? 'text-emerald-500' : userVote === -1 ? 'text-red-500' : ''}`}>
+                            {score}
+                          </span>
+                          <button onClick={() => handleVote(post.id, userVote, -1)} className={`p-2 px-3 transition-colors rounded-r-full ${userVote === -1 ? 'text-red-500 bg-red-500/10' : 'hover:text-red-500 hover:bg-red-500/5'}`}>
+                            <svg className="w-5 h-5" fill={userVote === -1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                          </button>
+                        </div>
+                        
+                        <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold ${isExpanded ? 'opacity-100 text-purple-500' : 'opacity-60 hover:opacity-100 hover:text-blue-500'}`}>
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+                            Commenter
+                        </button>
+                      </div>
+
+                      <div className={`transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                           <button onClick={() => toggleComments(post.id)} className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Hide</button>
+                      </div>
+                    </div>
+
+                    <div className={`grid transition-all duration-300 ease-in-out ${isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                      <div className="overflow-hidden">
+                         {isExpanded && <CommentSection postId={post.id} user={user} isDark={isDark} />}
+                      </div>
+                    </div>
+
+                  </article>
+                )
+              })
+            )
           )}
         </div>
       </main>
