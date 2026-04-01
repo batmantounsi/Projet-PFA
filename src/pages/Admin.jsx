@@ -114,7 +114,7 @@ export default function Admin() {
             onClick={() => setActiveTab('reports')}
             className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left ${
               activeTab === 'reports' 
-                ? 'bg-purple-500 text-white shadow-md shadow-purple-500/20' 
+                ? 'bg-red-500 text-white shadow-md shadow-red-500/20' 
                 : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`
             }`}
           >

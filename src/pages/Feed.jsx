@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
+import { Link } from 'react-router-dom' // <-- NEW: Imported Link
 import Navbar from '../components/Navbar'
 import CommentSection from '../components/CommentSection'
 
@@ -41,7 +42,7 @@ export default function Feed() {
   const [reportTitle, setReportTitle] = useState('')
   const [reportDescription, setReportDescription] = useState('')
   const [isSubmittingReport, setIsSubmittingReport] = useState(false)
-  const [isComposingReport, setIsComposingReport] = useState(false) // Added state for smooth expansion
+  const [isComposingReport, setIsComposingReport] = useState(false)
 
   const toggleComments = (postId) => {
     setExpandedPosts(prev => ({ ...prev, [postId]: !prev[postId] }))
@@ -54,30 +55,31 @@ export default function Feed() {
     // 🔴 THE GLOBAL REAL-TIME SUBSCRIPTION 🔴
     const subscription = supabase
       .channel('global_feed_channel')
-      // Listen to Radar Reports & Verifications
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => { fetchReports() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'report_votes' }, () => { fetchReports() })
-      // Listen to Standard Posts & Upvotes/Downvotes
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => { fetchPosts() })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'votes' }, () => { fetchPosts() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, () => { fetchPosts() })
       .subscribe()
 
     return () => { supabase.removeChannel(subscription) }
   }, [])
 
   const fetchPosts = async () => {
+    // UPDATED: Added username to fetch query
     const { data, error } = await supabase
       .from('posts')
-      .select(`*, profiles:author_id (full_name, filiere, avatar_url), votes (user_id, vote_type)`)
+      .select(`*, profiles:author_id (full_name, username, filiere, avatar_url), votes (user_id, vote_type), comments (id)`)
       .order('created_at', { ascending: false })
     if (!error) setPosts(data || [])
     setTimeout(() => setLoading(false), 300)
   }
 
   const fetchReports = async () => {
+    // UPDATED: Added username to fetch query
     const { data, error } = await supabase
       .from('reports')
-      .select(`*, profiles:author_id (full_name, avatar_url), report_votes (user_id, vote_type)`)
+      .select(`*, profiles:author_id (full_name, username, avatar_url), report_votes (user_id, vote_type)`)
       .order('created_at', { ascending: false })
     if (!error) setReports(data || [])
   }
@@ -228,9 +230,7 @@ export default function Feed() {
               </div>
             </form>
           ) : (
-            /* --- REDESIGNED SMART COMPOSE FOR REPORTS --- */
           <form onSubmit={handleCreateReport} className="flex flex-col">
-            {/* FIXED: Changed px-6 pt-6 pb-2 to p-6 to perfectly match the standard post box size */}
             <div className="flex items-center gap-3 p-6">
                  <div className={`flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 ${isDark ? 'bg-red-500/20 text-red-400' : 'bg-red-100 text-red-600'}`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
@@ -245,7 +245,6 @@ export default function Feed() {
               </div>
 
               <div className={`transition-all duration-300 ease-in-out px-6 ${isComposingReport || reportTitle ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
-               {/* FIXED: Removed the top margin (mt-2) to compensate for the larger padding above */}
                <div className="flex flex-col sm:flex-row gap-4 mb-4">
                   <select 
                     value={reportType} onChange={(e) => setReportType(e.target.value)}
@@ -305,7 +304,7 @@ export default function Feed() {
           </button>
         </div>
 
-        {/* --- DYNAMIC FEED LIST (KEY TRICK TRIGGERS ANIMATION ON SWITCH) --- */}
+        {/* --- DYNAMIC FEED LIST --- */}
         <div key={sortBy} className="flex flex-col gap-6 animate-smooth-appear">
           {loading ? (
             <><PostSkeleton /><PostSkeleton /><PostSkeleton /></>
@@ -341,12 +340,18 @@ export default function Feed() {
 
                     <p className={`text-[15px] leading-relaxed mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{report.description}</p>
                     
-                    <div className="flex items-center gap-2 text-xs font-medium opacity-50 mb-6">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                      Reported by <span className="font-bold">{report.profiles?.full_name || 'Anonymous'}</span>
-                    </div>
+                    {/* UPDATED: Link wrapper around Report Author */}
+                    <Link to={`/profile/@${report.profiles?.username}`} className="flex items-center gap-2 text-xs font-medium opacity-60 hover:opacity-100 mb-6 transition-opacity w-fit group">
+                      {report.profiles?.avatar_url ? (
+                         <img src={report.profiles.avatar_url} alt="Avatar" className="w-6 h-6 rounded-full object-cover group-hover:ring-2 ring-purple-500 transition-all" />
+                      ) : (
+                         <div className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-500 flex items-center justify-center font-bold">
+                            {report.profiles?.full_name?.charAt(0).toUpperCase() || 'A'}
+                         </div>
+                      )}
+                      <span>Reported by <span className="font-bold group-hover:text-purple-500 transition-colors">{report.profiles?.full_name || 'Anonymous'}</span></span>
+                    </Link>
 
-                    {/* --- REFINED VERIFICATION WIDGET --- */}
                     <div className={`mt-2 p-5 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
                       <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-60 mb-4">
                          <span>Community Verification</span>
@@ -388,20 +393,31 @@ export default function Feed() {
                 const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
                 const userVote = post.votes?.find(v => v.user_id === user?.id)?.vote_type || 0;
                 const isExpanded = expandedPosts[post.id];
+                
+                const commentCount = post.comments?.length || 0;
+                const commentText = commentCount > 0 ? `${commentCount} Commentaire${commentCount > 1 ? 's' : ''}` : 'Commenter';
 
                 return (
                   <article key={post.id} className={`p-6 sm:p-8 rounded-3xl border transition-all duration-300 hover:shadow-lg ${isDark ? 'bg-[#11131A] border-gray-800/60 hover:border-gray-700' : 'bg-white border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:border-gray-200'}`}>
                     
                     <div className="flex justify-between items-start mb-5">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
-                          {post.profiles?.full_name?.charAt(0).toUpperCase() || 'E'}
+                      
+                      {/* UPDATED: Link wrapper around Post Author */}
+                      <Link to={`/profile/@${post.profiles?.username}`} className="flex items-center gap-3 group">
+                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner overflow-hidden transition-transform group-hover:scale-105 ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
+                          {post.profiles?.avatar_url ? (
+                            <img src={post.profiles.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                          ) : (
+                            post.profiles?.full_name?.charAt(0).toUpperCase() || 'E'
+                          )}
                         </div>
+
                         <div>
-                          <p className="font-bold text-[15px]">{post.profiles?.full_name || 'Unknown User'}</p>
+                          <p className="font-bold text-[15px] group-hover:text-purple-500 transition-colors">{post.profiles?.full_name || 'Unknown User'}</p>
                           <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'No major specified'}</p>
                         </div>
-                      </div>
+                      </Link>
+
                       <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
                     </div>
 
@@ -436,7 +452,7 @@ export default function Feed() {
                         
                         <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold ${isExpanded ? 'opacity-100 text-purple-500' : 'opacity-60 hover:opacity-100 hover:text-blue-500'}`}>
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-                            Commenter
+                            {commentText}
                         </button>
                       </div>
 

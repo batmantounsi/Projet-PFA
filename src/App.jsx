@@ -7,11 +7,11 @@ import Profile  from './pages/Profile'
 import Feed from './pages/Feed'
 import Admin from './pages/Admin'
 
-// Redirects to /profile if already logged in
+// Redirects to /feed if already logged in
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
-  return user ? <Navigate to="/profile" replace /> : children
+  return user ? <Navigate to="/feed" replace /> : children 
 }
 
 // Redirects to / if not logged in
@@ -36,16 +36,14 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={
-          <PublicRoute><Login /></PublicRoute>
-        } />
-        <Route path="/register" element={
-          <PublicRoute><Register /></PublicRoute>
-        } />
-        <Route path="/profile" element={
-          <PrivateRoute><Profile /></PrivateRoute>
-        } />
+        <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
+        <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+        
+        {/* Our authenticated routes */}
         <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
+        <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+        {/* FIXED: Removed the @ from the route path definition */}
+        <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} /> 
         <Route path="/admin" element={<Admin />} />
       </Routes>
     </BrowserRouter>
