@@ -71,15 +71,12 @@ export default function Profile() {
   const { theme } = useTheme()
   const navigate = useNavigate()
   
-  // FIXED: Read raw username from URL and strip the '@' if it exists
   const { username: rawUsername } = useParams() 
   const urlUsername = rawUsername?.startsWith('@') ? rawUsername.slice(1) : rawUsername;
 
-  // Profile Ownership States
   const [isOwnProfile, setIsOwnProfile] = useState(true)
   const [userNotFound, setUserNotFound] = useState(false)
 
-  // DB Profile State
   const [dbProfile, setDbProfile] = useState(null)
   const [postCount, setPostCount] = useState(0)
   const [avatarUrl, setAvatarUrl] = useState(null)
@@ -95,7 +92,6 @@ export default function Profile() {
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null)
   const [isCropping, setIsCropping] = useState(false)
   
-  // Edit States
   const [isEditingName, setIsEditingName] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
   const [isUpdatingName, setIsUpdatingName] = useState(false)
@@ -105,7 +101,6 @@ export default function Profile() {
   const [isUpdatingUsername, setIsUpdatingUsername] = useState(false)
   const [usernameError, setUsernameError] = useState('')
 
-  // Activity Feed States
   const [activeTab, setActiveTab] = useState('posts')
   const [userPosts, setUserPosts] = useState([])
   const [userComments, setUserComments] = useState([])
@@ -122,7 +117,6 @@ export default function Profile() {
 
       let targetUserId = user.id;
 
-      // 1. Resolve whose profile we are looking at using the stripped urlUsername
       if (urlUsername) {
         const { data: targetProfile, error } = await supabase
           .from('profiles')
@@ -157,25 +151,13 @@ export default function Profile() {
         }
       }
 
-      // 2. Fetch data based on resolved targetUserId
-      const { count } = await supabase
-        .from('posts')
-        .select('*', { count: 'exact', head: true })
-        .eq('author_id', targetUserId)
+      const { count } = await supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', targetUserId)
       if (count !== null) setPostCount(count);
 
-      const { data: postsData } = await supabase
-        .from('posts')
-        .select('*, votes(vote_type)')
-        .eq('author_id', targetUserId)
-        .order('created_at', { ascending: false });
+      const { data: postsData } = await supabase.from('posts').select('*, votes(vote_type)').eq('author_id', targetUserId).order('created_at', { ascending: false });
       if (postsData) setUserPosts(postsData);
 
-      const { data: commentsData } = await supabase
-        .from('comments')
-        .select('*, posts(title)')
-        .eq('author_id', targetUserId)
-        .order('created_at', { ascending: false });
+      const { data: commentsData } = await supabase.from('comments').select('*, posts(title)').eq('author_id', targetUserId).order('created_at', { ascending: false });
       if (commentsData) setUserComments(commentsData);
 
       setLoadingActivity(false);
@@ -184,7 +166,6 @@ export default function Profile() {
     fetchProfileData()
   }, [user, urlUsername])
 
-  // --- Profile Edit Logic (Protected by isOwnProfile) ---
   const handleUpdateName = async () => {
     if (!isOwnProfile || !editNameValue.trim() || editNameValue === displayFullName) {
       setIsEditingName(false)
@@ -207,12 +188,9 @@ export default function Profile() {
     if (!isOwnProfile) return;
     const formattedUsername = editUsernameValue.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
     if (!formattedUsername || formattedUsername === displayUsername) {
-      setIsEditingUsername(false)
-      setUsernameError('')
-      return
+      setIsEditingUsername(false); setUsernameError(''); return
     }
-    setIsUpdatingUsername(true)
-    setUsernameError('')
+    setIsUpdatingUsername(true); setUsernameError('')
     try {
       const { error: dbError } = await supabase.from('profiles').update({ username: formattedUsername }).eq('id', user.id)
       if (dbError) {
@@ -221,7 +199,7 @@ export default function Profile() {
       }
       setDbProfile(prev => ({ ...prev, username: formattedUsername }))
       setIsEditingUsername(false)
-      navigate(`/profile/@${formattedUsername}`, { replace: true }) // Update URL instantly
+      navigate(`/profile/@${formattedUsername}`, { replace: true }) 
     } catch (error) {
       setUsernameError(error.message)
     } finally {
@@ -230,7 +208,7 @@ export default function Profile() {
   }
 
   const openModal = (target) => {
-    if (!isOwnProfile) return; // Prevent opening modal on others' profiles
+    if (!isOwnProfile) return; 
     setUploadTarget(target)
     setIsUploadModalOpen(true)
   }
@@ -319,15 +297,16 @@ export default function Profile() {
       
       <Navbar />
 
-      {/* --- UNIFIED UPLOAD MODAL --- */}
+      {/* --- UNIFIED UPLOAD MODAL WITH NEW ANIMATIONS --- */}
       {isUploadModalOpen && isOwnProfile && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-smooth-appear">
-          <div className={`w-full ${uploadTarget === 'cover' ? 'max-w-2xl' : 'max-w-sm'} p-6 rounded-3xl shadow-2xl transform transition-all ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-200'}`}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 animate-backdrop-fade">
+          {/* Apply animate-modal-pop right here */}
+          <div className={`w-full ${uploadTarget === 'cover' ? 'max-w-2xl' : 'max-w-sm'} p-6 rounded-3xl shadow-2xl transform transition-all animate-modal-pop ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-200'}`}>
             
             {isCropping ? (
               <div className="flex flex-col items-center">
                 <h3 className="text-lg font-bold font-syne mb-4">Ajuster la photo</h3>
-                <div className={`relative w-full ${uploadTarget === 'cover' ? 'h-48 sm:h-64' : 'h-64'} bg-black rounded-2xl overflow-hidden mb-4`}>
+                <div className={`relative w-full ${uploadTarget === 'cover' ? 'h-48 sm:h-64' : 'h-64'} bg-black rounded-2xl overflow-hidden mb-4 shadow-inner`}>
                   <Cropper image={imageSrc} crop={crop} zoom={zoom} aspect={cropAspect} cropShape={cropShape} showGrid={false} onCropChange={setCrop} onCropComplete={(_, croppedAreaPixels) => setCroppedAreaPixels(croppedAreaPixels)} onZoomChange={setZoom} />
                 </div>
                 <div className="w-full mb-6 px-2 max-w-sm">
@@ -336,7 +315,7 @@ export default function Profile() {
                 </div>
                 <div className="flex gap-3 w-full max-w-sm">
                   <button onClick={() => setIsCropping(false)} disabled={isUploading} className={`flex-1 py-3 rounded-xl font-bold transition-all ${isDark ? 'bg-gray-800 hover:bg-gray-700' : 'bg-gray-100 hover:bg-gray-200'}`}>Retour</button>
-                  <button onClick={handleCropConfirm} disabled={isUploading} className="flex-1 py-3 rounded-xl font-bold transition-all bg-purple-600 hover:bg-purple-500 text-white flex justify-center items-center">
+                  <button onClick={handleCropConfirm} disabled={isUploading} className="flex-1 py-3 rounded-xl font-bold transition-all bg-purple-600 hover:bg-purple-500 text-white flex justify-center items-center shadow-lg shadow-purple-500/25">
                     {isUploading ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : 'Appliquer'}
                   </button>
                 </div>

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
-import { Link } from 'react-router-dom' // <-- NEW: Imported Link
+import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import CommentSection from '../components/CommentSection'
 
@@ -37,6 +37,9 @@ export default function Feed() {
   const fileInputRef = useRef(null)
   const [expandedPosts, setExpandedPosts] = useState({})
 
+  // --- NEW: Dropdown State ---
+  const [activeDropdown, setActiveDropdown] = useState(null)
+
   const [reports, setReports] = useState([])
   const [reportType, setReportType] = useState('Hardware Failure')
   const [reportTitle, setReportTitle] = useState('')
@@ -52,7 +55,10 @@ export default function Feed() {
     fetchPosts()
     fetchReports()
 
-    // 🔴 THE GLOBAL REAL-TIME SUBSCRIPTION 🔴
+    // Global click listener to close dropdowns when clicking outside
+    const closeDropdown = () => setActiveDropdown(null)
+    document.addEventListener('click', closeDropdown)
+
     const subscription = supabase
       .channel('global_feed_channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => { fetchReports() })
@@ -62,11 +68,13 @@ export default function Feed() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, () => { fetchPosts() })
       .subscribe()
 
-    return () => { supabase.removeChannel(subscription) }
+    return () => {
+      document.removeEventListener('click', closeDropdown)
+      supabase.removeChannel(subscription)
+    }
   }, [])
 
   const fetchPosts = async () => {
-    // UPDATED: Added username to fetch query
     const { data, error } = await supabase
       .from('posts')
       .select(`*, profiles:author_id (full_name, username, filiere, avatar_url), votes (user_id, vote_type), comments (id)`)
@@ -76,7 +84,6 @@ export default function Feed() {
   }
 
   const fetchReports = async () => {
-    // UPDATED: Added username to fetch query
     const { data, error } = await supabase
       .from('reports')
       .select(`*, profiles:author_id (full_name, username, avatar_url), report_votes (user_id, vote_type)`)
@@ -109,6 +116,17 @@ export default function Feed() {
     setIsSubmittingPost(false)
   }
 
+  const handleDeletePost = async (postId) => {
+    if (!window.confirm("Es-tu sûr de vouloir supprimer ce post ?")) return;
+    setPosts(currentPosts => currentPosts.filter(p => p.id !== postId));
+    
+    const { error } = await supabase.from('posts').delete().eq('id', postId);
+    if (error) {
+      alert("Erreur lors de la suppression du post.");
+      fetchPosts(); 
+    }
+  }
+
   const handleVote = async (postId, currentVote, voteValue) => {
     setPosts(currentPosts => currentPosts.map(post => {
       if (post.id !== postId) return post;
@@ -123,6 +141,36 @@ export default function Feed() {
     if (currentVote === voteValue) await supabase.from('votes').delete().match({ post_id: postId, user_id: user.id });
     else if (currentVote !== 0) await supabase.from('votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
     else await supabase.from('votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
+  }
+
+  const handleCreateReport = async (e) => {
+    e.preventDefault()
+    if (!reportTitle.trim() || !reportDescription.trim()) return
+    setIsSubmittingReport(true)
+    const { error } = await supabase.from('reports').insert([{
+      author_id: user.id, 
+      type: reportType, 
+      title: reportTitle, 
+      description: reportDescription
+    }])
+    if (!error) {
+      setReportTitle(''); 
+      setReportDescription(''); 
+      setReportType('Hardware Failure'); 
+      setIsComposingReport(false);
+    }
+    setIsSubmittingReport(false)
+  }
+
+  const handleDeleteReport = async (reportId) => {
+    if (!window.confirm("Es-tu sûr de vouloir supprimer ce signalement ?")) return;
+    setReports(currentReports => currentReports.filter(r => r.id !== reportId));
+    
+    const { error } = await supabase.from('reports').delete().eq('id', reportId);
+    if (error) {
+      alert("Erreur lors de la suppression.");
+      fetchReports(); 
+    }
   }
 
   const handleReportVote = async (reportId, currentVote, voteValue) => {
@@ -144,25 +192,6 @@ export default function Feed() {
     if (currentVote === voteValue) await supabase.from('report_votes').delete().match({ report_id: reportId, user_id: user.id });
     else if (currentVote !== null) await supabase.from('report_votes').update({ vote_type: voteValue }).match({ report_id: reportId, user_id: user.id });
     else await supabase.from('report_votes').insert({ report_id: reportId, user_id: user.id, vote_type: voteValue });
-  }
-
-  const handleCreateReport = async (e) => {
-    e.preventDefault()
-    if (!reportTitle.trim() || !reportDescription.trim()) return
-    setIsSubmittingReport(true)
-    const { error } = await supabase.from('reports').insert([{
-      author_id: user.id, 
-      type: reportType, 
-      title: reportTitle, 
-      description: reportDescription
-    }])
-    if (!error) {
-      setReportTitle(''); 
-      setReportDescription(''); 
-      setReportType('Hardware Failure'); 
-      setIsComposingReport(false);
-    }
-    setIsSubmittingReport(false)
   }
 
   const sortedPosts = [...posts].sort((a, b) => {
@@ -272,7 +301,7 @@ export default function Feed() {
           )}
         </div>
 
-        {/* --- PREMIUM SEGMENTED CONTROL (FILTER TABS) --- */}
+        {/* --- SEGMENTED CONTROL (FILTER TABS) --- */}
         <div className={`flex p-1 rounded-2xl w-full sm:w-auto self-start ${isDark ? 'bg-[#11131A] border border-gray-800/60' : 'bg-gray-100/70 border border-gray-200/50'}`}>
           <button 
             onClick={() => setSortBy('recent')} 
@@ -335,12 +364,42 @@ export default function Feed() {
                         </div>
                         <h3 className="text-xl font-bold font-syne leading-tight mt-1">{report.title}</h3>
                       </div>
-                      <span className="text-xs font-medium opacity-40">{timeAgo(report.created_at)}</span>
+                      
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium opacity-40">{timeAgo(report.created_at)}</span>
+                        
+                        {/* 3-Dots Dropdown for Reports */}
+                        <div className="relative">
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === report.id ? null : report.id); }} 
+                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-full transition-colors"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
+                          </button>
+                          
+                          {activeDropdown === report.id && (
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-lg border z-50 overflow-hidden ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
+                              <button className={`w-full text-left px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                                Partager
+                              </button>
+                              {report.author_id === user.id && (
+                                <button 
+                                  onClick={() => { handleDeleteReport(report.id); setActiveDropdown(null); }} 
+                                  className={`w-full text-left px-4 py-3 text-sm font-bold text-red-500 transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-red-500/10' : 'hover:bg-red-50'}`}
+                                >
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                  Supprimer
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <p className={`text-[15px] leading-relaxed mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{report.description}</p>
                     
-                    {/* UPDATED: Link wrapper around Report Author */}
                     <Link to={`/profile/@${report.profiles?.username}`} className="flex items-center gap-2 text-xs font-medium opacity-60 hover:opacity-100 mb-6 transition-opacity w-fit group">
                       {report.profiles?.avatar_url ? (
                          <img src={report.profiles.avatar_url} alt="Avatar" className="w-6 h-6 rounded-full object-cover group-hover:ring-2 ring-purple-500 transition-all" />
@@ -402,7 +461,6 @@ export default function Feed() {
                     
                     <div className="flex justify-between items-start mb-5">
                       
-                      {/* UPDATED: Link wrapper around Post Author */}
                       <Link to={`/profile/@${post.profiles?.username}`} className="flex items-center gap-3 group">
                         <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner overflow-hidden transition-transform group-hover:scale-105 ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
                           {post.profiles?.avatar_url ? (
@@ -418,7 +476,38 @@ export default function Feed() {
                         </div>
                       </Link>
 
-                      <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
+                        
+                        {/* 3-Dots Dropdown for Posts */}
+                        <div className="relative">
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === post.id ? null : post.id); }} 
+                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-full transition-colors"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
+                          </button>
+                          
+                          {activeDropdown === post.id && (
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-lg border z-50 overflow-hidden ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
+                              <button className={`w-full text-left px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                                Partager
+                              </button>
+                              {post.author_id === user.id && (
+                                <button 
+                                  onClick={() => { handleDeletePost(post.id); setActiveDropdown(null); }} 
+                                  className={`w-full text-left px-4 py-3 text-sm font-bold text-red-500 transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-red-500/10' : 'hover:bg-red-50'}`}
+                                >
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                  Supprimer
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                      </div>
                     </div>
 
                     <h3 className="text-xl font-bold font-syne mb-3 leading-tight">{post.title}</h3>

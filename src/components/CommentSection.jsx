@@ -5,13 +5,11 @@ export default function CommentSection({ postId, user, isDark }) {
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
   const [text, setText] = useState('')
-  const [replyTo, setReplyTo] = useState(null) // Stocke l'ID et le nom de la personne à qui on répond
+  const [replyTo, setReplyTo] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Lazy Loading: S'exécute uniquement quand le composant est affiché
   useEffect(() => {
     fetchComments()
-    // Listen ONLY for comments belonging to this specific post
     const subscription = supabase
       .channel(`comments_channel_${postId}`)
       .on(
@@ -52,48 +50,73 @@ export default function CommentSection({ postId, user, isDark }) {
     }]).select('*, profiles:author_id(full_name, avatar_url)').single()
 
     if (!error && data) {
-      setComments([...comments, data]) // Mise à jour Optimiste locale
+      setComments([...comments, data]) // Optimistic UI update
       setText('')
       setReplyTo(null)
     }
     setIsSubmitting(false)
   }
 
-  // Séparation des commentaires principaux et des réponses
+  // --- NEW: Handle Comment Deletion ---
+  const handleDeleteComment = async (commentId) => {
+    if (!window.confirm("Supprimer ce commentaire ?")) return;
+    
+    // Optimistic UI update
+    setComments(currentComments => currentComments.filter(c => c.id !== commentId));
+    
+    const { error } = await supabase.from('comments').delete().eq('id', commentId);
+    if (error) {
+      alert("Erreur lors de la suppression.");
+      fetchComments(); // Revert if failed
+    }
+  }
+
   const rootComments = comments.filter(c => !c.parent_id)
   const getReplies = (parentId) => comments.filter(c => c.parent_id === parentId)
 
-  // Composant Récursif pour l'affichage imbriqué
   const CommentNode = ({ comment, depth = 0 }) => (
     <div className={`mt-4 ${depth > 0 ? `ml-4 sm:ml-8 border-l-2 pl-4 ${isDark ? 'border-gray-800' : 'border-gray-200'}` : ''}`}>
       <div className="flex items-start gap-3">
-         <div className={`w-8 h-8 mt-1 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs shadow-inner ${isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-700'}`}>
-            {comment.profiles?.full_name?.charAt(0).toUpperCase() || 'E'}
+         <div className={`w-8 h-8 mt-1 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs shadow-inner overflow-hidden ${isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-700'}`}>
+            {comment.profiles?.avatar_url ? (
+              <img src={comment.profiles.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+            ) : (
+              comment.profiles?.full_name?.charAt(0).toUpperCase() || 'E'
+            )}
          </div>
-         <div className="flex-1">
+         <div className="flex-1 w-full">
            <div className={`p-3.5 rounded-2xl inline-block max-w-full ${isDark ? 'bg-[#07090F] border border-gray-800' : 'bg-gray-50 border border-gray-100'}`}>
              <p className="font-bold text-sm mb-1">{comment.profiles?.full_name}</p>
              <p className={`text-[14px] leading-relaxed whitespace-pre-wrap ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{comment.content}</p>
            </div>
-           <div className="flex gap-4 mt-1.5 ml-2">
+           
+           <div className="flex gap-4 mt-1.5 ml-2 items-center">
              <button onClick={() => setReplyTo({id: comment.id, name: comment.profiles?.full_name})} className="text-[13px] font-bold opacity-50 hover:opacity-100 hover:text-purple-500 transition">
                Répondre
              </button>
              <span className="text-[12px] font-medium opacity-40 mt-0.5">
                {new Date(comment.created_at).toLocaleDateString('fr-FR')}
              </span>
+             
+             {/* UPDATED: Delete Button for Comments */}
+             {comment.author_id === user.id && (
+               <button 
+                 onClick={() => handleDeleteComment(comment.id)} 
+                 className="text-gray-400 hover:text-red-500 transition-colors ml-auto p-1"
+                 title="Supprimer"
+               >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+               </button>
+             )}
            </div>
          </div>
       </div>
-      {/* Appel récursif pour afficher les enfants de ce commentaire */}
       {getReplies(comment.id).map(reply => <CommentNode key={reply.id} comment={reply} depth={depth + 1} />)}
     </div>
   )
 
   return (
     <div className="mt-4 pt-5 border-t border-gray-200 dark:border-gray-800 animate-fade-in">
-      
-      {/* Zone de saisie */}
       <form onSubmit={handleSubmit} className="mb-6">
         {replyTo && (
           <div className="flex items-center justify-between bg-purple-500/10 text-purple-500 text-sm px-4 py-2 rounded-t-xl font-medium">
@@ -115,7 +138,6 @@ export default function CommentSection({ postId, user, isDark }) {
         </div>
       </form>
 
-      {/* Liste des commentaires */}
       {loading ? (
         <div className="text-center py-4 opacity-40 text-sm font-medium">Chargement des commentaires...</div>
       ) : rootComments.length === 0 ? (
