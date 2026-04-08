@@ -4,6 +4,21 @@ import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
 
+// Helper for notification timestamps
+const timeAgo = (dateString) => {
+  const date = new Date(dateString);
+  const seconds = Math.round((new Date() - date) / 1000);
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.round(minutes / 60);
+  const days = Math.round(hours / 24);
+
+  if (seconds < 60) return "À l'instant";
+  if (minutes < 60) return `${minutes} min`;
+  if (hours < 24) return `${hours} h`;
+  if (days === 1) return "Hier";
+  return date.toLocaleDateString('fr-FR');
+}
+
 export default function Navbar() {
   const { theme, toggle } = useTheme()
   const { user } = useAuth()
@@ -16,12 +31,18 @@ export default function Navbar() {
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   
-  // Profile Dropdown States
+  // Profile Menu State
   const [showProfileMenu, setShowProfileMenu] = useState(false)
   const [userProfile, setUserProfile] = useState(null)
+
+  // --- NEW: Notification States ---
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [showNotifMenu, setShowNotifMenu] = useState(false)
   
   const searchContainerRef = useRef(null)
   const profileMenuRef = useRef(null)
+  const notifMenuRef = useRef(null) // NEW ref for notifications
   const isDark = theme === 'dark'
 
   const handleLogout = async () => {
@@ -31,68 +52,86 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path
 
-  // Fetch Current User Profile for Avatar
+  // --- Fetch Profile & Notifications ---
   useEffect(() => {
     if (!user) return;
+
+    // 1. Fetch Navbar Profile Avatar
     const fetchNavbarProfile = async () => {
-      const { data } = await supabase
-        .from('profiles')
-        .select('avatar_url, full_name, username')
-        .eq('id', user.id)
-        .single()
+      const { data } = await supabase.from('profiles').select('avatar_url, full_name, username').eq('id', user.id).single()
       if (data) setUserProfile(data)
     }
-    fetchNavbarProfile()
-  }, [user])
-
-  // Real-time Search Logic
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([])
-      setShowDropdown(false)
-      return
-    }
-
-    const fetchSearchResults = async () => {
-      setIsSearching(true)
-      setShowDropdown(true)
-      
+    
+    // 2. Fetch Notifications
+    const fetchNotifications = async () => {
       const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, full_name, avatar_url, filiere')
-        .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`)
-        .limit(5)
+        .from('notifications')
+        .select(`
+          id, type, is_read, created_at, actor_id,
+          actor:profiles!actor_id(full_name, username, avatar_url)
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(20)
 
       if (!error && data) {
-        setSearchResults(data)
+        setNotifications(data)
+        setUnreadCount(data.filter(n => !n.is_read).length)
       }
+    }
+
+    fetchNavbarProfile()
+    fetchNotifications()
+
+    // 3. Subscribe to real-time incoming notifications
+    const sub = supabase.channel('navbar_notifications')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, () => {
+        fetchNotifications() // Re-fetch to get the newest notification
+      })
+      .subscribe()
+
+    return () => supabase.removeChannel(sub)
+  }, [user])
+
+  // --- Search Logic ---
+  useEffect(() => {
+    if (!searchQuery.trim()) { setSearchResults([]); setShowDropdown(false); return; }
+
+    const fetchSearchResults = async () => {
+      setIsSearching(true); setShowDropdown(true)
+      const { data, error } = await supabase.from('profiles').select('id, username, full_name, avatar_url, filiere')
+        .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`).limit(5)
+      if (!error && data) setSearchResults(data)
       setIsSearching(false)
     }
 
-    const debounceTimer = setTimeout(() => {
-      fetchSearchResults()
-    }, 300)
-
+    const debounceTimer = setTimeout(() => { fetchSearchResults() }, 300)
     return () => clearTimeout(debounceTimer)
   }, [searchQuery])
 
-  // Close dropdowns when clicking outside
+  // --- Click Outside & Dropdown Management ---
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) {
-        setShowDropdown(false)
-      }
-      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
-        setShowProfileMenu(false)
-      }
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) setShowDropdown(false)
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) setShowProfileMenu(false)
+      if (notifMenuRef.current && !notifMenuRef.current.contains(event.target)) setShowNotifMenu(false)
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleResultClick = () => {
-    setSearchQuery('')
-    setShowDropdown(false)
+  // --- NEW: Handle opening notifications and marking as read ---
+  const handleOpenNotifications = async () => {
+    setShowNotifMenu(!showNotifMenu)
+    setShowProfileMenu(false) // Close profile menu if it's open
+    
+    // If opening the menu and there are unread notifications, mark them as read in DB
+    if (!showNotifMenu && unreadCount > 0) {
+      await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
+      setUnreadCount(0)
+      // Visually update local state instantly
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    }
   }
 
   const initialChar = userProfile?.full_name?.charAt(0).toUpperCase() || 'U'
@@ -136,7 +175,7 @@ export default function Navbar() {
               }`}
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-red-500 transition-colors">
+              <button onClick={() => { setSearchQuery(''); setShowDropdown(false); }} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-red-500 transition-colors">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             )}
@@ -144,7 +183,7 @@ export default function Navbar() {
 
           {/* SEARCH RESULTS DROPDOWN */}
           {showDropdown && (
-            <div className={`absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-xl border overflow-hidden animate-modal-pop z-50 ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-white border-gray-200'}`}>
+            <div className={`absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-xl border overflow-hidden animate-modal-pop z-50 ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`}>
               {isSearching ? (
                 <div className="p-4 flex items-center justify-center gap-2 text-sm font-medium opacity-60">
                   <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
@@ -156,15 +195,11 @@ export default function Navbar() {
                     <Link 
                       key={result.id}
                       to={`/profile/@${result.username}`}
-                      onClick={handleResultClick}
-                      className={`flex items-center gap-3 p-3 transition-colors ${isDark ? 'hover:bg-gray-800/50' : 'hover:bg-gray-50'}`}
+                      onClick={() => { setSearchQuery(''); setShowDropdown(false); }}
+                      className={`flex items-center gap-3 p-3 transition-colors ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}
                     >
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden flex-shrink-0 ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
-                        {result.avatar_url ? (
-                          <img src={result.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          result.full_name?.charAt(0).toUpperCase() || 'U'
-                        )}
+                        {result.avatar_url ? <img src={result.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : result.full_name?.charAt(0).toUpperCase() || 'U'}
                       </div>
                       <div className="flex flex-col min-w-0">
                         <span className="text-sm font-bold truncate">{result.full_name}</span>
@@ -182,16 +217,14 @@ export default function Navbar() {
                   ))}
                 </div>
               ) : (
-                <div className="p-4 text-center text-sm font-medium opacity-60">
-                  Aucun utilisateur trouvé pour "{searchQuery}"
-                </div>
+                <div className="p-4 text-center text-sm font-medium opacity-60">Aucun utilisateur trouvé pour "{searchQuery}"</div>
               )}
             </div>
           )}
         </div>
 
         {/* RIGHT: Actions & Profile Menu */}
-        <div className="flex gap-3 items-center flex-1 justify-end">
+        <div className="flex gap-2 sm:gap-3 items-center flex-1 justify-end">
           
           <button 
             onClick={toggle} 
@@ -204,12 +237,74 @@ export default function Navbar() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
             )}
           </button>
+
+          {/* --- NEW: NOTIFICATION BELL --- */}
+          <div className="relative" ref={notifMenuRef}>
+            <button 
+              onClick={handleOpenNotifications}
+              className={`p-2 rounded-full transition-colors relative flex items-center justify-center ${isDark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-600'}`}
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+              
+              {/* Dynamic Red Dot */}
+              {unreadCount > 0 && (
+                <span className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 ${isDark ? 'border-[#07090F]' : 'border-white'}`}></span>
+              )}
+            </button>
+
+            {/* Notifications Dropdown */}
+            {showNotifMenu && (
+              <div className={`absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl shadow-xl border overflow-hidden animate-modal-pop z-50 ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`}>
+                <div className={`p-4 border-b flex justify-between items-center ${isDark ? 'border-gray-800 bg-[#11131A]' : 'border-gray-100 bg-gray-50'}`}>
+                  <h3 className="font-bold text-sm">Notifications</h3>
+                </div>
+                <div className="max-h-[400px] overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="p-8 text-center text-sm font-medium opacity-50 flex flex-col items-center gap-2">
+                      <svg className="w-8 h-8 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                      Aucune notification
+                    </div>
+                  ) : (
+                    notifications.map(notif => (
+                      <Link 
+                        to={notif.actor?.username ? `/profile/@${notif.actor.username}` : '#'} 
+                        key={notif.id} 
+                        onClick={() => setShowNotifMenu(false)}
+                        className={`flex items-start gap-3 p-4 border-b last:border-0 transition-colors ${!notif.is_read ? (isDark ? 'bg-[var(--accent)]/10' : 'bg-[var(--accent)]/5') : ''} ${isDark ? 'border-gray-800 hover:bg-white/5' : 'border-gray-100 hover:bg-black/5'}`}
+                      >
+                        <div className={`w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-sm overflow-hidden ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
+                          {notif.actor?.avatar_url ? (
+                            <img src={notif.actor.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                          ) : (
+                            notif.actor?.full_name?.charAt(0).toUpperCase() || 'S' // S for System
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-sm leading-snug ${!notif.is_read ? 'font-medium' : 'opacity-80'}`}>
+                            {notif.actor && <span className="font-bold">{notif.actor.full_name}</span>}
+                            {notif.type === 'friend_request' && " vous a envoyé une demande d'ami."}
+                            {notif.type === 'friend_accepted' && " a accepté votre demande d'ami."}
+                            {notif.type === 'verification_approved' && " Votre badge de vérification a été approuvé ! 🎉"}
+                            {notif.type === 'verification_rejected' && " Votre demande de vérification a été refusée."}
+                          </p>
+                          <p className={`text-xs mt-1.5 ${!notif.is_read ? 'text-[var(--accent)] font-bold' : 'opacity-50'}`}>
+                            {timeAgo(notif.created_at)}
+                          </p>
+                        </div>
+                        {!notif.is_read && <div className="w-2 h-2 rounded-full bg-[var(--accent)] mt-2 flex-shrink-0"></div>}
+                      </Link>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
           
           {/* PROFILE AVATAR MENU */}
-          <div className="relative" ref={profileMenuRef}>
+          <div className="relative ml-1 sm:ml-2" ref={profileMenuRef}>
             <button 
-              onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className={`w-9 h-9 ml-2 rounded-full border-2 flex items-center justify-center font-bold text-sm overflow-hidden transition-all active:scale-95 ${
+              onClick={() => { setShowProfileMenu(!showProfileMenu); setShowNotifMenu(false); }}
+              className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-bold text-sm overflow-hidden transition-all active:scale-95 ${
                 showProfileMenu 
                   ? `border-[var(--accent)] shadow-md shadow-[var(--accent-glow)]` 
                   : `border-transparent hover:border-[var(--accent)]/50 ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`
@@ -242,7 +337,6 @@ export default function Navbar() {
                     Mon Profil
                   </Link>
 
-                  {/* NEW: Settings Link */}
                   <Link 
                     to="/settings" 
                     onClick={() => setShowProfileMenu(false)}
