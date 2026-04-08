@@ -6,6 +6,14 @@ import { useTheme } from '../context/ThemeContext'
 import Navbar from '../components/Navbar'
 import Cropper from 'react-easy-crop'
 
+// Premium Verification Badge SVG
+const VerifiedBadge = ({ className = "w-6 h-6 inline-block ml-1.5 mb-1 text-[var(--accent)]" }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
+    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+  </svg>
+)
+//--------------------------------
+
 const FILIERES = [
   'Licence Informatique', 'Licence Mathématiques', 'Licence Physique', 'Licence Chimie',
   'Licence Sciences de la Vie', 'Master Informatique', 'Master Mathématiques', 'Autre'
@@ -109,7 +117,10 @@ export default function Profile() {
       let targetUserId = user.id;
 
       if (urlUsername) {
-        const { data: targetProfile, error } = await supabase.from('profiles').select('*').eq('username', urlUsername).single();
+        const { data: targetProfile, error } = await supabase
+          .from('profiles')
+          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified')
+          .eq('username', urlUsername).single();
         if (error || !targetProfile) {
           setUserNotFound(true); setLoadingProfile(false); setLoadingActivity(false); return;
         }
@@ -120,7 +131,10 @@ export default function Profile() {
         setCoverUrl(targetProfile.cover_url);
       } else {
         setIsOwnProfile(true);
-        const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified')
+          .eq('id', user.id).single();
         if (profileData) {
           setDbProfile(profileData);
           setAvatarUrl(profileData.avatar_url);
@@ -157,7 +171,7 @@ export default function Profile() {
   const fetchFriendData = async (targetUserId) => {
     const { data: targetFriendsData } = await supabase
       .from('friendships')
-      .select(`id, status, requester_id, receiver_id, requester:profiles!requester_id(id, full_name, username, avatar_url), receiver:profiles!receiver_id(id, full_name, username, avatar_url)`)
+      .select(`id, status, requester_id, receiver_id, requester:profiles!requester_id(id, full_name, username, avatar_url, is_verified), receiver:profiles!receiver_id(id, full_name, username, avatar_url, is_verified)`)
       .or(`requester_id.eq.${targetUserId},receiver_id.eq.${targetUserId}`)
       .eq('status', 'accepted');
 
@@ -495,7 +509,11 @@ export default function Profile() {
 
             <div className="mt-6">
               <div className="mb-5">
-                <h2 className="text-3xl font-bold font-syne mb-1">{displayFullName}</h2>
+                <h2 className="text-3xl font-bold font-syne flex items-center mb-1">
+                  {displayFullName}
+                  {/* Render Badge! */}
+                  {dbProfile?.is_verified && <VerifiedBadge />}
+                </h2>
                 <p className="opacity-60 text-sm font-medium">@{displayUsername}</p>
               </div>
               

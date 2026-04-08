@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
+import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
 
 export default function Navbar() {
   const { theme, toggle } = useTheme()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   
@@ -14,7 +16,12 @@ export default function Navbar() {
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   
+  // Profile Dropdown States
+  const [showProfileMenu, setShowProfileMenu] = useState(false)
+  const [userProfile, setUserProfile] = useState(null)
+  
   const searchContainerRef = useRef(null)
+  const profileMenuRef = useRef(null)
   const isDark = theme === 'dark'
 
   const handleLogout = async () => {
@@ -24,7 +31,21 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path
 
-  // --- Real-time Search Logic ---
+  // Fetch Current User Profile for Avatar
+  useEffect(() => {
+    if (!user) return;
+    const fetchNavbarProfile = async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('avatar_url, full_name, username')
+        .eq('id', user.id)
+        .single()
+      if (data) setUserProfile(data)
+    }
+    fetchNavbarProfile()
+  }, [user])
+
+  // Real-time Search Logic
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults([])
@@ -36,12 +57,11 @@ export default function Navbar() {
       setIsSearching(true)
       setShowDropdown(true)
       
-      // Search both username and full_name using .ilike (case-insensitive)
       const { data, error } = await supabase
         .from('profiles')
         .select('id, username, full_name, avatar_url, filiere')
         .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`)
-        .limit(5) // Limit to top 5 results to keep the UI clean
+        .limit(5)
 
       if (!error && data) {
         setSearchResults(data)
@@ -49,7 +69,6 @@ export default function Navbar() {
       setIsSearching(false)
     }
 
-    // Debounce: Wait 300ms after user stops typing before hitting the database
     const debounceTimer = setTimeout(() => {
       fetchSearchResults()
     }, 300)
@@ -57,22 +76,26 @@ export default function Navbar() {
     return () => clearTimeout(debounceTimer)
   }, [searchQuery])
 
-  // --- Close dropdown when clicking outside ---
+  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) {
         setShowDropdown(false)
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target)) {
+        setShowProfileMenu(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Helper to clear search when a user is clicked
   const handleResultClick = () => {
     setSearchQuery('')
     setShowDropdown(false)
   }
+
+  const initialChar = userProfile?.full_name?.charAt(0).toUpperCase() || 'U'
 
   return (
     <nav className={`sticky top-0 z-50 backdrop-blur-md border-b transition-colors duration-200 ${isDark ? 'border-gray-800 bg-[#07090F]/80' : 'border-gray-200 bg-white/80'}`}>
@@ -91,13 +114,6 @@ export default function Navbar() {
             >
               Feed
             </Link>
-            
-            <Link 
-              to="/profile" 
-              className={`transition font-medium text-sm ${isActive('/profile') ? 'font-bold border-b-2 border-[var(--accent)] pb-1 text-[var(--accent)]' : 'opacity-60 hover:opacity-100'}`}
-            >
-              Profil
-            </Link>
           </div>
         </div>
 
@@ -105,12 +121,7 @@ export default function Navbar() {
         <div className="flex-1 max-w-md hidden md:block relative" ref={searchContainerRef}>
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <svg 
-                className="w-4 h-4 text-gray-400 group-focus-within:text-[var(--accent)] transition-colors duration-300" 
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
+              <svg className="w-4 h-4 text-gray-400 group-focus-within:text-[var(--accent)] transition-colors duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
@@ -121,16 +132,11 @@ export default function Navbar() {
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => { if (searchQuery.trim()) setShowDropdown(true) }}
               className={`w-full pl-10 pr-4 py-2 rounded-full border text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] focus:border-[var(--accent)] ${
-                isDark 
-                  ? 'bg-[#11131A] border-gray-800 text-white placeholder-gray-500' 
-                  : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'
+                isDark ? 'bg-[#11131A] border-gray-800 text-white placeholder-gray-500' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'
               }`}
             />
             {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-red-500 transition-colors"
-              >
+              <button onClick={() => setSearchQuery('')} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-red-500 transition-colors">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             )}
@@ -184,8 +190,9 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* RIGHT: Actions */}
+        {/* RIGHT: Actions & Profile Menu */}
         <div className="flex gap-3 items-center flex-1 justify-end">
+          
           <button 
             onClick={toggle} 
             className={`p-2 rounded-full transition-colors flex items-center justify-center ${isDark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-600'}`}
@@ -198,14 +205,68 @@ export default function Navbar() {
             )}
           </button>
           
-          <button 
-            onClick={handleLogout} 
-            className={`text-sm font-bold px-4 py-2 rounded-full transition-all ${isDark ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
-          >
-            Déconnexion
-          </button>
-        </div>
+          {/* PROFILE AVATAR MENU */}
+          <div className="relative" ref={profileMenuRef}>
+            <button 
+              onClick={() => setShowProfileMenu(!showProfileMenu)}
+              className={`w-9 h-9 ml-2 rounded-full border-2 flex items-center justify-center font-bold text-sm overflow-hidden transition-all active:scale-95 ${
+                showProfileMenu 
+                  ? `border-[var(--accent)] shadow-md shadow-[var(--accent-glow)]` 
+                  : `border-transparent hover:border-[var(--accent)]/50 ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`
+              }`}
+            >
+              {userProfile?.avatar_url ? (
+                <img src={userProfile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                <span className={`text-[var(--accent)] ${isDark ? '' : 'opacity-80'}`}>{initialChar}</span>
+              )}
+            </button>
 
+            {/* Profile Dropdown */}
+            {showProfileMenu && (
+              <div className={`absolute right-0 mt-3 w-56 rounded-2xl shadow-xl border overflow-hidden animate-modal-pop z-50 ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`}>
+                
+                {/* User Info Header */}
+                <div className={`p-4 border-b ${isDark ? 'border-gray-800 bg-[#11131A]' : 'border-gray-100 bg-gray-50'}`}>
+                  <p className="font-bold text-sm truncate">{userProfile?.full_name || 'Chargement...'}</p>
+                  <p className="text-xs opacity-60 truncate">@{userProfile?.username || 'user'}</p>
+                </div>
+
+                <div className="p-2">
+                  <Link 
+                    to="/profile" 
+                    onClick={() => setShowProfileMenu(false)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}
+                  >
+                    <svg className="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                    Mon Profil
+                  </Link>
+
+                  {/* NEW: Settings Link */}
+                  <Link 
+                    to="/settings" 
+                    onClick={() => setShowProfileMenu(false)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}
+                  >
+                    <svg className="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    Paramètres
+                  </Link>
+
+                  <div className={`my-1 border-t ${isDark ? 'border-gray-800' : 'border-gray-100'}`}></div>
+                  
+                  <button 
+                    onClick={() => { setShowProfileMenu(false); handleLogout(); }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-red-500 transition-colors ${isDark ? 'hover:bg-red-500/10' : 'hover:bg-red-50'}`}
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                    Déconnexion
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          
+        </div>
       </div>
     </nav>
   )

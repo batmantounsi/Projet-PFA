@@ -6,6 +6,14 @@ import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import CommentSection from '../components/CommentSection'
 
+// Premium Verification Badge SVG
+const VerifiedBadge = ({ className = "w-4 h-4 inline-block ml-1 text-[var(--accent)]" }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
+    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+  </svg>
+)
+//--------------------------------
+
 const timeAgo = (dateString) => {
   const date = new Date(dateString);
   const seconds = Math.round((new Date() - date) / 1000);
@@ -80,7 +88,7 @@ export default function Feed() {
   const fetchPosts = async () => {
     const { data, error } = await supabase
       .from('posts')
-      .select(`*, profiles:author_id (full_name, username, filiere, avatar_url), votes (user_id, vote_type), comments (id)`)
+      .select(`*, profiles:author_id (full_name, username, filiere, avatar_url, is_verified), votes (user_id, vote_type), comments (id)`)
       .order('created_at', { ascending: false })
     if (!error) setPosts(data || [])
     setTimeout(() => setLoading(false), 300)
@@ -89,7 +97,7 @@ export default function Feed() {
   const fetchReports = async () => {
     const { data, error } = await supabase
       .from('reports')
-      .select(`*, profiles:author_id (full_name, username, avatar_url), report_votes (user_id, vote_type)`)
+      .select(`*, profiles:author_id (full_name, username, avatar_url, is_verified), report_votes (user_id, vote_type)`)
       .order('created_at', { ascending: false })
     if (!error) setReports(data || [])
   }
@@ -411,13 +419,22 @@ export default function Feed() {
                     
                     <Link to={`/profile/@${report.profiles?.username}`} className="flex items-center gap-2 text-xs font-medium opacity-60 hover:opacity-100 mb-6 transition-opacity w-fit group">
                       <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold overflow-hidden transition-all group-hover:ring-2 ring-[var(--accent)] ${isDark ? 'bg-[var(--accent-dim)] text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
-                         {report.profiles?.avatar_url ? (
+                        {report.profiles?.avatar_url ? (
                             <img src={report.profiles.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                         ) : (
+                        ) : (
                             report.profiles?.full_name?.charAt(0).toUpperCase() || 'A'
-                         )}
+                        )}
                       </div>
-                      <span>Signalé par <span className="font-bold group-hover:text-[var(--accent)] transition-colors">{report.profiles?.full_name || 'Anonyme'}</span></span>
+                      <span className="flex items-center">
+                        Signalé par 
+                        <span className="font-bold ml-1 group-hover:text-[var(--accent)] transition-colors">
+                          {report.profiles?.full_name || 'Anonyme'}
+                        </span>
+                        {/* The Verification Badge */}
+                        {report.profiles?.is_verified && (
+                          <VerifiedBadge className="w-3.5 h-3.5 ml-1 text-[var(--accent)]" />
+                        )}
+                      </span>
                     </Link>
 
                     <div className={`mt-2 p-5 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
@@ -480,7 +497,11 @@ export default function Feed() {
                         </div>
 
                         <div>
-                          <p className="font-bold text-[15px] group-hover:text-[var(--accent)] transition-colors">{post.profiles?.full_name || 'Utilisateur Inconnu'}</p>
+                          <p className="font-bold text-[15px] group-hover:text-[var(--accent)] transition-colors flex items-center">
+                            {post.profiles?.full_name || 'Utilisateur Inconnu'}
+                            {/* NEW: Render Badge */}
+                            {post.profiles?.is_verified && <VerifiedBadge />}
+                          </p>
                           <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'Filière non spécifiée'}</p>
                         </div>
                       </Link>
