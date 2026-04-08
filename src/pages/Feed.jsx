@@ -13,11 +13,16 @@ const timeAgo = (dateString) => {
   const hours = Math.round(minutes / 60);
   const days = Math.round(hours / 24);
 
-  if (seconds < 60) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (hours < 24) return `${hours}h ago`;
-  if (days === 1) return "Yesterday";
-  return date.toLocaleDateString('en-US');
+  if (seconds < 60) return "À l'instant";
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  if (hours < 24) return `Il y a ${hours}h`;
+  if (days === 1) return "Hier";
+  return date.toLocaleDateString('fr-FR');
+}
+
+const isImage = (url) => {
+  if (!url) return false;
+  return url.match(/\.(jpeg|jpg|gif|png|webp)(\?.*)?$/i) != null;
 }
 
 export default function Feed() {
@@ -37,7 +42,6 @@ export default function Feed() {
   const fileInputRef = useRef(null)
   const [expandedPosts, setExpandedPosts] = useState({})
 
-  // --- NEW: Dropdown State ---
   const [activeDropdown, setActiveDropdown] = useState(null)
 
   const [reports, setReports] = useState([])
@@ -55,7 +59,6 @@ export default function Feed() {
     fetchPosts()
     fetchReports()
 
-    // Global click listener to close dropdowns when clicking outside
     const closeDropdown = () => setActiveDropdown(null)
     document.addEventListener('click', closeDropdown)
 
@@ -98,11 +101,11 @@ export default function Feed() {
     let fileUrl = null
 
     if (file) {
-      const fileExt = file.name.split('.').pop()
+      const fileExt = file.name.split('.').pop().toLowerCase()
       const fileName = `${Math.random()}.${fileExt}`
       const filePath = `${user.id}/${fileName}`
       const { error: uploadError } = await supabase.storage.from('post_files').upload(filePath, file)
-      if (uploadError) { alert("Upload error."); setIsSubmittingPost(false); return }
+      if (uploadError) { alert("Erreur d'upload."); setIsSubmittingPost(false); return }
       const { data: publicUrlData } = supabase.storage.from('post_files').getPublicUrl(filePath)
       fileUrl = publicUrlData.publicUrl
     }
@@ -231,28 +234,35 @@ export default function Feed() {
           {sortBy !== 'reports' ? (
             <form onSubmit={handleCreatePost} className="flex flex-col">
               <input 
-                type="text" placeholder="Share a question, course, or idea..." value={title}
+                type="text" placeholder="Partage une question, un cours, ou une idée..." value={title}
                 onFocus={() => setIsComposingPost(true)} onChange={(e) => setTitle(e.target.value)}
                 className={`w-full p-6 text-lg font-medium focus:outline-none bg-transparent transition-colors ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
               />
-              <div className={`transition-all duration-300 ease-in-out px-6 ${isComposingPost || title ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+              <div className={`transition-[max-height,opacity,padding] duration-500 ease-out px-6 ${isComposingPost || title ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
                 <textarea 
-                  placeholder="Add context or details..." value={content} onChange={(e) => setContent(e.target.value)} rows={3}
-                  className={`w-full p-4 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-purple-500/50 transition resize-none text-sm mb-4 ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
+                  placeholder="Ajoute du contexte ou des détails..." value={content} onChange={(e) => setContent(e.target.value)} rows={3}
+                  className={`w-full p-4 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent-glow)] focus:border-[var(--accent)] transition resize-none text-sm mb-4 ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
                 />
                 <div className="flex justify-between items-center flex-wrap gap-4">
                   <div className="flex items-center gap-2">
-                    <input type="file" accept=".pdf" onChange={(e) => setFile(e.target.files[0])} ref={fileInputRef} className="hidden" id="file-upload" />
-                    <label htmlFor="file-upload" className={`cursor-pointer px-4 py-2.5 rounded-full text-sm font-semibold transition-all flex items-center gap-2 ${isDark ? 'bg-purple-500/10 text-purple-400 hover:bg-purple-500/20' : 'bg-purple-50 text-purple-600 hover:bg-purple-100'}`}>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
-                      {file ? file.name : 'Attach PDF'}
+                    
+                    <input type="file" accept="image/*,.pdf" onChange={(e) => setFile(e.target.files[0])} ref={fileInputRef} className="hidden" id="file-upload" />
+                    
+                    <label htmlFor="file-upload" className="cursor-pointer px-4 py-2.5 rounded-full text-sm font-semibold transition-all flex items-center gap-2 bg-[var(--accent-dim)] text-[var(--accent)] hover:bg-[var(--accent-glow)] active:scale-95">
+                      {file && file.type.startsWith('image/') ? (
+                        <img src={URL.createObjectURL(file)} alt="Preview" className="w-5 h-5 rounded object-cover animate-modal-pop" />
+                      ) : (
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
+                      )}
+                      <span className="truncate max-w-[150px]">{file ? file.name : 'Photo ou PDF'}</span>
                     </label>
-                    {file && <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition">✕</button>}
+                    
+                    {file && <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition hover:bg-red-500/10">✕</button>}
                   </div>
                   <div className="flex items-center gap-3">
-                    {isComposingPost && !title && <button type="button" onClick={() => setIsComposingPost(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Cancel</button>}
-                    <button type="submit" disabled={isSubmittingPost || !title.trim()} className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md shadow-purple-500/20">
-                      {isSubmittingPost ? 'Posting...' : 'Post'}
+                    {isComposingPost && !title && <button type="button" onClick={() => setIsComposingPost(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Annuler</button>}
+                    <button type="submit" disabled={isSubmittingPost || !title.trim()} className="bg-[var(--accent)] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-lg shadow-[var(--accent-glow)] hover:brightness-110 active:scale-95">
+                      {isSubmittingPost ? 'Envoi...' : 'Publier'}
                     </button>
                   </div>
                 </div>
@@ -265,7 +275,7 @@ export default function Feed() {
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                  </div>
                  <input 
-                    type="text" placeholder="Write report..." 
+                    type="text" placeholder="Signaler un incident..." 
                     value={reportTitle}
                     onFocus={() => setIsComposingReport(true)} 
                     onChange={(e) => setReportTitle(e.target.value)}
@@ -273,27 +283,27 @@ export default function Feed() {
                   />
               </div>
 
-              <div className={`transition-all duration-300 ease-in-out px-6 ${isComposingReport || reportTitle ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+              <div className={`transition-[max-height,opacity,padding] duration-500 ease-out px-6 ${isComposingReport || reportTitle ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
                <div className="flex flex-col sm:flex-row gap-4 mb-4">
                   <select 
                     value={reportType} onChange={(e) => setReportType(e.target.value)}
-                    className={`sm:w-1/3 p-3.5 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-red-500/50 transition-all cursor-pointer text-sm font-medium ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`}
+                    className={`sm:w-1/3 p-3.5 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition-all cursor-pointer text-sm font-medium ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`}
                   >
-                    <option value="Hardware Failure">Hardware Failure</option>
-                    <option value="Teacher Absence">Teacher Absence</option>
-                    <option value="Campus Issue">Campus Issue</option>
-                    <option value="Other">Other</option>
+                    <option value="Hardware Failure">Problème Matériel</option>
+                    <option value="Teacher Absence">Absence Professeur</option>
+                    <option value="Campus Issue">Problème Campus</option>
+                    <option value="Other">Autre</option>
                  </select>
                  <textarea 
-                    placeholder="Briefly describe what's wrong..." value={reportDescription} onChange={(e) => setReportDescription(e.target.value)} rows={1}
-                    className={`flex-1 p-3.5 rounded-2xl border focus:outline-none focus:ring-1 focus:ring-red-500/50 transition resize-none text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
+                    placeholder="Décris brièvement le problème..." value={reportDescription} onChange={(e) => setReportDescription(e.target.value)} rows={1}
+                    className={`flex-1 p-3.5 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition resize-none text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
                   />
                </div>
                
                <div className="flex justify-end items-center gap-3">
-                  {isComposingReport && !reportTitle && <button type="button" onClick={() => setIsComposingReport(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Cancel</button>}
-                  <button type="submit" disabled={isSubmittingReport || !reportTitle.trim() || !reportDescription.trim()} className="bg-red-500 hover:bg-red-400 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-md shadow-red-500/20">
-                    {isSubmittingReport ? 'Posting...' : 'Post'}
+                  {isComposingReport && !reportTitle && <button type="button" onClick={() => setIsComposingReport(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Annuler</button>}
+                  <button type="submit" disabled={isSubmittingReport || !reportTitle.trim() || !reportDescription.trim()} className="bg-red-500 hover:brightness-110 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-lg shadow-red-500/20 active:scale-95">
+                    {isSubmittingReport ? 'Envoi...' : 'Signaler'}
                   </button>
                </div>
             </div>
@@ -305,31 +315,31 @@ export default function Feed() {
         <div className={`flex p-1 rounded-2xl w-full sm:w-auto self-start ${isDark ? 'bg-[#11131A] border border-gray-800/60' : 'bg-gray-100/70 border border-gray-200/50'}`}>
           <button 
             onClick={() => setSortBy('recent')} 
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'recent' ? (isDark ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'bg-white text-purple-700 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'recent' ? 'bg-[var(--accent-dim)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            Recent
+            Récent
           </button>
           
           <button 
             onClick={() => setSortBy('popular')} 
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'popular' ? (isDark ? 'bg-purple-500/20 text-purple-400 shadow-sm' : 'bg-white text-purple-700 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'popular' ? 'bg-[var(--accent-dim)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
-            Popular
+            Populaire
           </button>
           
           <div className={`w-px my-2 mx-1 ${isDark ? 'bg-gray-800' : 'bg-gray-300'}`}></div>
           
           <button 
             onClick={() => setSortBy('reports')} 
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'reports' ? (isDark ? 'bg-red-500/20 text-red-400 shadow-sm' : 'bg-white text-red-600 shadow-sm') : 'opacity-60 hover:opacity-100'}`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${sortBy === 'reports' ? 'bg-red-500/15 text-red-500 shadow-sm' : 'opacity-60 hover:opacity-100'}`}
           >
             <span className="relative flex h-2 w-2">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${sortBy === 'reports' ? 'bg-red-400' : 'bg-gray-400'}`}></span>
               <span className={`relative inline-flex rounded-full h-2 w-2 ${sortBy === 'reports' ? 'bg-red-500' : 'bg-gray-500'}`}></span>
             </span>
-            Reports
+            Radar FSM
           </button>
         </div>
 
@@ -341,7 +351,7 @@ export default function Feed() {
             
             reports.length === 0 ? (
                <div className={`p-10 rounded-3xl text-center border-2 border-dashed ${isDark ? 'border-gray-800 bg-gray-900/20' : 'border-gray-200 bg-gray-50'}`}>
-                 <p className="font-medium opacity-60">All clear! No incidents reported.</p>
+                 <p className="font-medium opacity-60">Tout est calme ! Aucun incident signalé.</p>
                </div>
             ) : (
               reports.map(report => {
@@ -368,17 +378,16 @@ export default function Feed() {
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-medium opacity-40">{timeAgo(report.created_at)}</span>
                         
-                        {/* 3-Dots Dropdown for Reports */}
                         <div className="relative">
                           <button 
                             onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === report.id ? null : report.id); }} 
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-full transition-colors"
+                            className="text-gray-400 hover:text-[var(--accent)] p-1 rounded-full transition-colors active:scale-95"
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
                           </button>
                           
                           {activeDropdown === report.id && (
-                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-lg border z-50 overflow-hidden ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-xl border z-50 overflow-hidden animate-modal-pop ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
                               <button className={`w-full text-left px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
                                 Partager
@@ -401,19 +410,19 @@ export default function Feed() {
                     <p className={`text-[15px] leading-relaxed mb-6 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{report.description}</p>
                     
                     <Link to={`/profile/@${report.profiles?.username}`} className="flex items-center gap-2 text-xs font-medium opacity-60 hover:opacity-100 mb-6 transition-opacity w-fit group">
-                      {report.profiles?.avatar_url ? (
-                         <img src={report.profiles.avatar_url} alt="Avatar" className="w-6 h-6 rounded-full object-cover group-hover:ring-2 ring-purple-500 transition-all" />
-                      ) : (
-                         <div className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-500 flex items-center justify-center font-bold">
-                            {report.profiles?.full_name?.charAt(0).toUpperCase() || 'A'}
-                         </div>
-                      )}
-                      <span>Reported by <span className="font-bold group-hover:text-purple-500 transition-colors">{report.profiles?.full_name || 'Anonymous'}</span></span>
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold overflow-hidden transition-all group-hover:ring-2 ring-[var(--accent)] ${isDark ? 'bg-[var(--accent-dim)] text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
+                         {report.profiles?.avatar_url ? (
+                            <img src={report.profiles.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                         ) : (
+                            report.profiles?.full_name?.charAt(0).toUpperCase() || 'A'
+                         )}
+                      </div>
+                      <span>Signalé par <span className="font-bold group-hover:text-[var(--accent)] transition-colors">{report.profiles?.full_name || 'Anonyme'}</span></span>
                     </Link>
 
                     <div className={`mt-2 p-5 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
                       <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-60 mb-4">
-                         <span>Community Verification</span>
+                         <span>Vérification Communautaire</span>
                          <span>{totalVotes} Votes</span>
                       </div>
                       
@@ -427,15 +436,15 @@ export default function Feed() {
                       <div className="flex items-center gap-3">
                          <button 
                             onClick={() => handleReportVote(report.id, userVote, true)} 
-                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border ${userVote === true ? 'bg-emerald-500 text-white border-emerald-500' : isDark ? 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10' : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'}`}
+                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border active:scale-95 ${userVote === true ? 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/20' : isDark ? 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/10' : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'}`}
                           >
-                            YES {totalVotes > 0 && `(${yesPercent}%)`}
+                            OUI {totalVotes > 0 && `(${yesPercent}%)`}
                          </button>
                          <button 
                             onClick={() => handleReportVote(report.id, userVote, false)} 
-                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border ${userVote === false ? 'bg-red-500 text-white border-red-500' : isDark ? 'bg-red-500/5 text-red-500 border-red-500/20 hover:bg-red-500/10' : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'}`}
+                            className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all border active:scale-95 ${userVote === false ? 'bg-red-500 text-white border-red-500 shadow-md shadow-red-500/20' : isDark ? 'bg-red-500/5 text-red-500 border-red-500/20 hover:bg-red-500/10' : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'}`}
                           >
-                            NO {totalVotes > 0 && `(${noPercent}%)`}
+                            NON {totalVotes > 0 && `(${noPercent}%)`}
                          </button>
                       </div>
                     </div>
@@ -446,7 +455,7 @@ export default function Feed() {
           ) : (
             // POSTS RENDERING
             sortedPosts.length === 0 ? (
-              <div className="text-center py-20 opacity-40 font-medium">The feed is empty. Start the first discussion!</div>
+              <div className="text-center py-20 opacity-40 font-medium">Le fil d'actualité est vide. Lance la première discussion !</div>
             ) : (
               sortedPosts.map(post => {
                 const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
@@ -462,7 +471,7 @@ export default function Feed() {
                     <div className="flex justify-between items-start mb-5">
                       
                       <Link to={`/profile/@${post.profiles?.username}`} className="flex items-center gap-3 group">
-                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner overflow-hidden transition-transform group-hover:scale-105 ${isDark ? 'bg-gradient-to-br from-purple-500/20 to-blue-500/20 text-purple-300 border border-white/5' : 'bg-gradient-to-br from-purple-100 to-blue-50 text-purple-700 border border-black/5'}`}>
+                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner overflow-hidden transition-transform group-hover:scale-105 bg-gradient-to-br from-[var(--accent-dim)] to-blue-500/20 text-[var(--accent)] border ${isDark ? 'border-white/5' : 'border-black/5'}`}>
                           {post.profiles?.avatar_url ? (
                             <img src={post.profiles.avatar_url} alt="Profile" className="w-full h-full object-cover" />
                           ) : (
@@ -471,8 +480,8 @@ export default function Feed() {
                         </div>
 
                         <div>
-                          <p className="font-bold text-[15px] group-hover:text-purple-500 transition-colors">{post.profiles?.full_name || 'Unknown User'}</p>
-                          <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'No major specified'}</p>
+                          <p className="font-bold text-[15px] group-hover:text-[var(--accent)] transition-colors">{post.profiles?.full_name || 'Utilisateur Inconnu'}</p>
+                          <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'Filière non spécifiée'}</p>
                         </div>
                       </Link>
 
@@ -483,13 +492,13 @@ export default function Feed() {
                         <div className="relative">
                           <button 
                             onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === post.id ? null : post.id); }} 
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-full transition-colors"
+                            className="text-gray-400 hover:text-[var(--accent)] p-1 rounded-full transition-colors active:scale-95"
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
                           </button>
                           
                           {activeDropdown === post.id && (
-                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-lg border z-50 overflow-hidden ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-xl border z-50 overflow-hidden animate-modal-pop ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
                               <button className={`w-full text-left px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
                                 Partager
@@ -513,40 +522,47 @@ export default function Feed() {
                     <h3 className="text-xl font-bold font-syne mb-3 leading-tight">{post.title}</h3>
                     {post.content && <p className={`text-[15px] leading-relaxed mb-5 whitespace-pre-wrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{post.content}</p>}
 
+                    {/* Dynamic Image OR PDF Rendering */}
                     {post.file_url && (
-                      <a href={post.file_url} target="_blank" rel="noopener noreferrer" className={`mb-5 p-4 rounded-2xl border flex items-center gap-4 transition-all group ${isDark ? 'bg-[#07090F] border-gray-800 hover:border-purple-500/30' : 'bg-gray-50 border-gray-200 hover:border-purple-200 hover:bg-purple-50/50'}`}>
-                        <div className={`p-3 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-100 text-purple-600'}`}>
-                          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                      isImage(post.file_url) ? (
+                        <div className={`mb-5 rounded-2xl overflow-hidden border flex justify-center items-center ${isDark ? 'border-gray-800 bg-black/30' : 'border-gray-200 bg-gray-50'}`}>
+                          <img src={post.file_url} alt="Contenu du post" className="max-w-full max-h-[500px] object-contain rounded-2xl" loading="lazy" />
                         </div>
-                        <div>
-                          <p className="text-sm font-bold group-hover:text-purple-500 transition-colors">Attached PDF Document</p>
-                          <p className="text-xs opacity-50 mt-0.5">Click to view or download</p>
-                        </div>
-                      </a>
+                      ) : (
+                        <a href={post.file_url} target="_blank" rel="noopener noreferrer" className={`mb-5 p-4 rounded-2xl border flex items-center gap-4 transition-all group ${isDark ? 'bg-[#07090F] border-gray-800 hover:border-[var(--accent)]/30' : 'bg-gray-50 border-gray-200 hover:border-[var(--accent)]/40 hover:bg-[var(--accent-dim)]/30'}`}>
+                          <div className="p-3 rounded-xl bg-[var(--accent-dim)] text-[var(--accent)] group-hover:scale-105 transition-transform">
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold group-hover:text-[var(--accent)] transition-colors">Pièce jointe (PDF)</p>
+                            <p className="text-xs opacity-50 mt-0.5">Cliquez pour voir ou télécharger</p>
+                          </div>
+                        </a>
+                      )
                     )}
 
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-6">
                         <div className={`flex items-center rounded-full border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-                          <button onClick={() => handleVote(post.id, userVote, 1)} className={`p-2 px-3 transition-colors rounded-l-full ${userVote === 1 ? 'text-emerald-500 bg-emerald-500/10' : 'hover:text-emerald-500 hover:bg-emerald-500/5'}`}>
+                          <button onClick={() => handleVote(post.id, userVote, 1)} className={`p-2 px-3 transition-colors rounded-l-full active:scale-90 ${userVote === 1 ? 'text-emerald-500 bg-emerald-500/10' : 'hover:text-emerald-500 hover:bg-emerald-500/5'}`}>
                             <svg className="w-5 h-5" fill={userVote === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg>
                           </button>
                           <span className={`font-bold text-sm px-1 min-w-[24px] text-center ${userVote === 1 ? 'text-emerald-500' : userVote === -1 ? 'text-red-500' : ''}`}>
                             {score}
                           </span>
-                          <button onClick={() => handleVote(post.id, userVote, -1)} className={`p-2 px-3 transition-colors rounded-r-full ${userVote === -1 ? 'text-red-500 bg-red-500/10' : 'hover:text-red-500 hover:bg-red-500/5'}`}>
+                          <button onClick={() => handleVote(post.id, userVote, -1)} className={`p-2 px-3 transition-colors rounded-r-full active:scale-90 ${userVote === -1 ? 'text-red-500 bg-red-500/10' : 'hover:text-red-500 hover:bg-red-500/5'}`}>
                             <svg className="w-5 h-5" fill={userVote === -1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path></svg>
                           </button>
                         </div>
                         
-                        <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold ${isExpanded ? 'opacity-100 text-purple-500' : 'opacity-60 hover:opacity-100 hover:text-blue-500'}`}>
+                        <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold active:scale-95 ${isExpanded ? 'opacity-100 text-[var(--accent)]' : 'opacity-60 hover:opacity-100 hover:text-[var(--accent)]'}`}>
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
                             {commentText}
                         </button>
                       </div>
 
                       <div className={`transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-                           <button onClick={() => toggleComments(post.id)} className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Hide</button>
+                           <button onClick={() => toggleComments(post.id)} className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Masquer</button>
                       </div>
                     </div>
 

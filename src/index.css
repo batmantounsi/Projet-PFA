@@ -24,7 +24,13 @@
   --error:        #FF4444;
   --error-dim:    rgba(255, 68, 68, 0.1);
   --success:      #22C55E;
+  
+  /* Dynamic Background Elements for Dark Mode */
   --orb-opacity:  1;
+  --orb-1:        rgba(75, 123, 255, 0.45);
+  --orb-2:        rgba(255, 91, 55, 0.35);
+  --orb-3:        rgba(168, 85, 247, 0.30);
+  --grid-color:   rgba(255, 255, 255, 0.04);
 }
 
 /* ─── Light theme ────────────────────────────── */
@@ -47,14 +53,20 @@
   --error:        #DC2626;
   --error-dim:    rgba(220, 38, 38, 0.08);
   --success:      #16A34A;
-  --orb-opacity:  0.45;
+  
+  /* Dynamic Background Elements for Light Mode */
+  --orb-opacity:  0.85;
+  --orb-1:        rgba(58, 106, 255, 0.35);
+  --orb-2:        rgba(255, 91, 55, 0.25);
+  --orb-3:        rgba(147, 51, 234, 0.25);
+  --grid-color:   rgba(0, 0, 0, 0.03);
 }
 
 /* ─── Base ───────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-  overflow-y: scroll; /* Empêche le saut de la navbar */
+  overflow-y: scroll;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -80,17 +92,49 @@ body {
   0%, 100% { transform: translate(0px, 0px);               }
   50%       { transform: translate(20px, 20px) scale(1.08); }
 }
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(22px); }
-  to   { opacity: 1; transform: translateY(0);    }
-}
 @keyframes spin { to { transform: rotate(360deg); } }
+
 @keyframes smoothAppear {
   0% { opacity: 0; transform: translateY(15px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 .animate-smooth-appear {
   animation: smoothAppear 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* NEW: Vertical "Open" Reveal Animation */
+@keyframes openVertical {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.05); /* Starts incredibly thin */
+    clip-path: inset(45% 0 45% 0 round 20px); /* Clips the top and bottom to hide content */
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.02); /* Slight overshoot for a natural bounce */
+    clip-path: inset(0 0 0 0 round 20px); /* Fully unclips to reveal content */
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+    clip-path: inset(0 0 0 0 round 20px);
+  }
+}
+
+/* Apply the animation, and add a fade-in to the contents to prevent squishing */
+.uni-card-anim { 
+  animation: openVertical 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  transform-origin: center center; /* Expands from the middle outwards */
+  will-change: transform, clip-path; /* Optimizes performance */
+}
+
+/* Fade in the form elements slightly after the box starts opening */
+@keyframes fadeInContent {
+  0%, 30% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.uni-card-anim > * {
+  animation: fadeInContent 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 /* Premium Shimmer Loading Animation */
@@ -101,6 +145,7 @@ body {
 .animate-shimmer {
   animation: shimmer 1.5s infinite;
 }
+
 /* ─── Modal Animations ────────────────────────── */
 @keyframes backdropFade {
   0% { opacity: 0; backdrop-filter: blur(0px); }
@@ -127,14 +172,16 @@ body {
   opacity: var(--orb-opacity);
   transition: opacity 0.3s;
 }
-.uni-orb-blue   { background: radial-gradient(circle, rgba(75,123,255,0.45),  transparent 70%); animation: orb1  9s ease-in-out infinite; }
-.uni-orb-orange { background: radial-gradient(circle, rgba(255,91,55,0.35),   transparent 70%); animation: orb2 11s ease-in-out infinite; }
-.uni-orb-violet { background: radial-gradient(circle, rgba(168,85,247,0.30),  transparent 70%); animation: orb3 14s ease-in-out infinite; }
+/* Updated to use dynamic CSS variables */
+.uni-orb-blue   { background: radial-gradient(circle, var(--orb-1), transparent 70%); animation: orb1  9s ease-in-out infinite; }
+.uni-orb-orange { background: radial-gradient(circle, var(--orb-2), transparent 70%); animation: orb2 11s ease-in-out infinite; }
+.uni-orb-violet { background: radial-gradient(circle, var(--orb-3), transparent 70%); animation: orb3 14s ease-in-out infinite; }
 
 /* ─── Grid overlay ───────────────────────────── */
 .uni-grid {
   position: absolute; inset: 0;
-  background-image: radial-gradient(circle, rgba(100,100,180,0.07) 1px, transparent 1px);
+  /* Updated to use dynamic CSS grid color */
+  background-image: radial-gradient(circle, var(--grid-color) 1px, transparent 1px);
   background-size: 28px 28px;
   pointer-events: none;
 }
@@ -150,7 +197,6 @@ body {
   z-index: 1;
   transition: background 0.3s, border-color 0.2s;
 }
-.uni-card-anim { animation: fadeUp 0.45s ease both; }
 
 /* ─── Input ──────────────────────────────────── */
 .uni-input {
