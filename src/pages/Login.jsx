@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
+import { useAuth } from '../context/AuthContext'
 
 export default function Login() {
   const [email,    setEmail]    = useState('')
@@ -11,21 +12,40 @@ export default function Login() {
   const navigate   = useNavigate()
   const { theme, toggle } = useTheme()
 
+  // NEW: Pull the global user and ban details from the context
+  const { user, banDetails, setBanDetails } = useAuth()
+
+  // Redirect automatically if logged in successfully (prevents manual navigation issues)
+  useEffect(() => {
+    if (user) navigate('/feed')
+  }, [user, navigate])
+
   const handleLogin = async (e) => {
     e.preventDefault()
-    setLoading(true); setError(null)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setError(error.message)
-    else navigate('/profile')
-    setLoading(false)
+    setLoading(true); setError(null); setBanDetails(null);
+    
+    const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
+    if (authError) {
+      setError(authError.message)
+      setLoading(false)
+    }
+    // If successful, the onAuthStateChange in AuthContext takes over!
+    // It verifies the ban, and either kicks them out (populating banDetails) or lets them through.
   }
 
   const handleGoogleLogin = async () => {
-    setError(null)
-    const { error } = await supabase.auth.signInWithOAuth({
+    setError(null); setBanDetails(null);
+    const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
     })
-    if (error) setError(error.message)
+    if (authError) setError(authError.message)
+  }
+
+  // Format the ISO date into a readable string
+  const formatBanDate = (isoString) => {
+    const d = new Date(isoString)
+    if (d.getFullYear() > 2090) return "définitivement"
+    return `jusqu'au ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
   }
 
   return (
@@ -63,13 +83,30 @@ export default function Login() {
           }}>FSM</span>
         </div>
 
-        {/* Clean, emoji-free heading with tight DM Sans typography */}
         <h1 style={{ fontFamily: 'DM Sans, sans-serif', fontWeight: 700, fontSize: 28, letterSpacing: '-0.04em', color: 'var(--text)', marginBottom: 4, lineHeight: 1.15 }}>
           Bon retour
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24 }}>
           Connecte-toi à ton espace universitaire.
         </p>
+
+        {/* --- NEW: BAN DETAILS BANNER --- */}
+        {banDetails && (
+          <div className="mb-6 p-4 rounded-xl border border-red-500/30 bg-red-500/10 animate-smooth-appear">
+            <div className="flex items-center gap-2 font-bold text-red-500 mb-1">
+              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+              Compte Suspendu
+            </div>
+            <p className="text-sm text-red-400 mb-3 leading-relaxed">
+              Votre accès a été restreint {formatBanDate(banDetails.until)}.
+            </p>
+            {banDetails.reason && (
+              <div className="bg-black/20 p-2.5 rounded-lg border border-red-500/20">
+                <p className="text-xs font-medium text-red-300 italic">Raison : "{banDetails.reason}"</p>
+              </div>
+            )}
+          </div>
+        )}
 
         <button type="button" onClick={handleGoogleLogin} className="uni-btn uni-btn-ghost" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '20px', fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}>
           <svg width="18" height="18" viewBox="0 0 24 24">
