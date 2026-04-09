@@ -8,15 +8,14 @@ import Feed from './pages/Feed'
 import Admin from './pages/Admin'
 import Settings from './pages/Settings'
 import ResetPassword from './pages/ResetPassword'
+import ChatWidget from './components/ChatWidget'
 
-// Redirects to /feed if already logged in
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
   return user ? <Navigate to="/feed" replace /> : children 
 }
 
-// Redirects to / if not logged in
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
@@ -35,21 +34,26 @@ function FullScreenSpinner() {
 }
 
 function AppRoutes() {
+  // NEW: Pull the user context here
+  const { user } = useAuth() 
+
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
         
-        {/* Our authenticated routes */}
         <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
-        {/* FIXED: Removed the @ from the route path definition */}
         <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} /> 
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
+      
+      {/* Only render the ChatWidget if the user is successfully logged in! */}
+      {user && <ChatWidget />}
+      
     </BrowserRouter>
   )
 }
