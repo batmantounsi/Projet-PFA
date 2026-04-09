@@ -21,8 +21,6 @@ export default function Settings() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Security State
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordLoading, setPasswordLoading] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' })
 
@@ -59,28 +57,19 @@ export default function Settings() {
     setIsSubmitting(false)
   }
 
-  const handleUpdatePassword = async (e) => {
-    e.preventDefault()
+  // --- NEW: Send Reset Link Logic ---
+  const handleSendResetLink = async () => {
+    setPasswordLoading(true)
     setPasswordMessage({ type: '', text: '' })
 
-    if (newPassword.length < 8) {
-      setPasswordMessage({ type: 'error', text: 'Le mot de passe doit contenir au moins 8 caractères.' })
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage({ type: 'error', text: 'Les mots de passe ne correspondent pas.' })
-      return
-    }
-
-    setPasswordLoading(true)
-    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
     
     if (error) {
-      setPasswordMessage({ type: 'error', text: "Erreur lors de la mise à jour: " + error.message })
+      setPasswordMessage({ type: 'error', text: "Erreur lors de l'envoi: " + error.message })
     } else {
-      setPasswordMessage({ type: 'success', text: 'Votre mot de passe a été mis à jour avec succès !' })
-      setNewPassword('')
-      setConfirmPassword('')
+      setPasswordMessage({ type: 'success', text: 'Un lien de réinitialisation sécurisé a été envoyé à votre adresse email.' })
     }
     setPasswordLoading(false)
   }
@@ -195,7 +184,7 @@ export default function Settings() {
             </div>
           )}
 
-          {/* TAB 2: SECURITY */}
+          {/* --- UPDATED TAB 2: SECURITY --- */}
           {activeTab === 'security' && (
             <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
               <div className="flex items-center gap-4 mb-6">
@@ -204,27 +193,15 @@ export default function Settings() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold font-syne">Mot de passe</h2>
-                  <p className="opacity-60 text-sm">Mettez à jour vos identifiants de connexion.</p>
+                  <p className="opacity-60 text-sm">Gérez la sécurité de votre compte.</p>
                 </div>
               </div>
 
-              <form onSubmit={handleUpdatePassword} className="flex flex-col gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Nouveau mot de passe</label>
-                  <input 
-                    type="password" placeholder="8 caractères minimum" 
-                    value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={8}
-                    className={`w-full p-3.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] focus:border-[var(--accent)] transition-all text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-white placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'}`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Confirmer le mot de passe</label>
-                  <input 
-                    type="password" placeholder="••••••••" 
-                    value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={8}
-                    className={`w-full p-3.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] focus:border-[var(--accent)] transition-all text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-white placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'}`}
-                  />
-                </div>
+              <div className="flex flex-col gap-5">
+                <p className="text-sm opacity-80 leading-relaxed">
+                  Pour des raisons de sécurité, la modification de votre mot de passe s'effectue via un lien de réinitialisation unique. Ce lien sera envoyé directement à votre adresse email : <br/>
+                  <strong className="text-[var(--accent)]">{user?.email}</strong>
+                </p>
 
                 {passwordMessage.text && (
                   <div className={`p-3 rounded-xl text-sm font-medium ${passwordMessage.type === 'error' ? 'bg-red-500/10 text-red-500 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'}`}>
@@ -232,12 +209,23 @@ export default function Settings() {
                   </div>
                 )}
 
-                <div className="flex justify-end mt-2">
-                  <button type="submit" disabled={passwordLoading || !newPassword} className="bg-[var(--accent)] hover:brightness-110 active:scale-95 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold transition-all shadow-lg shadow-[var(--accent-glow)] flex items-center justify-center min-w-[160px]">
-                    {passwordLoading ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : 'Mettre à jour'}
+                <div className="flex justify-start mt-2">
+                  <button 
+                    onClick={handleSendResetLink} 
+                    disabled={passwordLoading} 
+                    className="bg-[var(--accent)] hover:brightness-110 active:scale-95 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-[var(--accent-glow)] flex items-center justify-center min-w-[240px]"
+                  >
+                    {passwordLoading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    ) : (
+                      <>
+                        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                        Recevoir le lien de réinitialisation
+                      </>
+                    )}
                   </button>
                 </div>
-              </form>
+              </div>
             </div>
           )}
 
@@ -254,7 +242,6 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* Theme Toggle Option */}
               <div className={`flex items-center justify-between p-4 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
                 <div className="flex items-center gap-3">
                   <div className={`p-2 rounded-lg ${isDark ? 'bg-gray-800 text-gray-300' : 'bg-white text-gray-600 shadow-sm'}`}>
@@ -270,7 +257,6 @@ export default function Settings() {
                   </div>
                 </div>
 
-                {/* Custom Toggle Switch */}
                 <button 
                   onClick={toggle}
                   className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-1 focus:outline-none ${isDark ? 'bg-[var(--accent)]' : 'bg-gray-300'}`}
