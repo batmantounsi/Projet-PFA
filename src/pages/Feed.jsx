@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import CommentSection from '../components/CommentSection'
+import SuggestedUsers from '../components/SuggestedUsers'
 
 // Premium Verification Badge SVG
 const VerifiedBadge = ({ className = "w-4 h-4 inline-block ml-1 text-[var(--accent)]" }) => (
@@ -318,6 +319,8 @@ export default function Feed() {
           </form>
           )}
         </div>
+
+        <SuggestedUsers />
 
         {/* --- SEGMENTED CONTROL (FILTER TABS) --- */}
         <div className={`flex p-1 rounded-2xl w-full sm:w-auto self-start ${isDark ? 'bg-[#11131A] border border-gray-800/60' : 'bg-gray-100/70 border border-gray-200/50'}`}>
