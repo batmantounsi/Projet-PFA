@@ -1,37 +1,77 @@
-// Define CORS headers so your React app is allowed to talk to this function
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Use the modern built-in Deno.serve (no imports required!)
 Deno.serve(async (req: Request) => {
-  // 1. Handle the CORS Preflight request immediately
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
     const { messages, userContext } = await req.json()
+    const userId = userContext?.id
+
+    if (!userId) throw new Error('Utilisateur non identifié.')
+
+    // 1. NEW: Grab the user's secure Auth token directly from the request
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader) throw new Error('Header Authorization manquant.')
+
+    // Create a Supabase client that acts exactly as the logged-in user
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader } } }
+    )
+
+    // 2. Fetch the user's credit status
+    const { data: profile, error: profileError } = await supabaseClient
+      .from('profiles')
+      .select('ai_credits, last_credit_reset')
+      .eq('id', userId)
+      .single()
+
+    if (profileError || !profile) throw new Error('Profil introuvable: ' + profileError?.message)
+
+    // 3. Safe Date parsing (handles NULL if the user has never chatted before)
+    const today = new Date().toISOString().split('T')[0]
+    const lastReset = profile.last_credit_reset 
+      ? new Date(profile.last_credit_reset).toISOString().split('T')[0] 
+      : '1970-01-01'
     
-    const groqApiKey = Deno.env.get('GROQ_API_KEY')
-    if (!groqApiKey) {
-      throw new Error('GROQ_API_KEY is not configured in Supabase secrets.')
+    let currentCredits = profile.ai_credits || 0
+
+    // If it's a new day, reset to 10!
+    if (today !== lastReset) {
+      currentCredits = 10
     }
 
+    if (currentCredits <= 0) {
+      throw new Error('OUT_OF_CREDITS')
+    }
+
+    // 4. NEW: Deduct 1 credit and strictly check for database errors
+    const { error: updateError } = await supabaseClient
+      .from('profiles')
+      .update({ ai_credits: currentCredits - 1, last_credit_reset: new Date().toISOString() })
+      .eq('id', userId)
+
+    if (updateError) {
+      console.error("Erreur de mise à jour DB:", updateError)
+      throw new Error("Impossible de déduire les crédits de la base de données.")
+    }
+
+    // 5. Call Groq AI (Only runs if the DB successfully updated)
+    const groqApiKey = Deno.env.get('GROQ_API_KEY')
     const systemPrompt = {
       role: 'system',
-      content: `Tu es UniAssistant, l'IA officielle d'UniPlatform (Faculté des Sciences de Monastir). 
-      Tu parles actuellement à ${userContext?.name || 'un étudiant'}${userContext?.filiere ? ` qui étudie en ${userContext.filiere}` : ''}. 
-      Ton ton est amical, utile, concis et tu utilises le tutoiement. Réponds toujours en français.`
+      content: `Tu es UniAssistant, l'IA officielle d'UniPlatform. Tu parles à ${userContext?.name || 'un étudiant'}. Ton ton est amical, utile, concis et tu utilises le tutoiement. Réponds toujours en français.`
     }
 
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${groqApiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Authorization': `Bearer ${groqApiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'llama-3.1-8b-instant',
         messages: [systemPrompt, ...messages],
@@ -40,20 +80,15 @@ Deno.serve(async (req: Request) => {
     })
 
     const data = await response.json()
+    if (!response.ok || data.error) throw new Error(`Erreur AI: ${data.error?.message}`)
 
-    if (!response.ok || data.error) {
-      console.error("Groq Error Data:", data);
-      throw new Error(`Erreur Groq: ${data.error?.message || 'Erreur inconnue'}`);
-    }
-
-    // 2. Return the success response WITH CORS headers
     return new Response(
       JSON.stringify({ reply: data.choices[0].message.content }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 
   } catch (error: any) {
-    // 3. Even if it fails, return the error WITH CORS headers so React can read it
+    console.error("Edge Function Error:", error)
     return new Response(
       JSON.stringify({ error: error.message }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }

@@ -9,6 +9,7 @@ import Admin from './pages/Admin'
 import Settings from './pages/Settings'
 import ResetPassword from './pages/ResetPassword'
 import ChatWidget from './components/ChatWidget'
+import ChatPage from './pages/ChatPage'
 
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
@@ -49,6 +50,7 @@ function AppRoutes() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/chat" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
       </Routes>
       
       {/* Only render the ChatWidget if the user is successfully logged in! */}

@@ -2,15 +2,19 @@ import { useState, useRef, useEffect } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
+import { useNavigate } from 'react-router-dom'
+import ReactMarkdown from 'react-markdown' // NEW: For beautiful text formatting
 
 export default function ChatWidget() {
   const { theme } = useTheme()
-  const { profile } = useAuth()
+  // NEW: We need `user` to get the ID for the credit system
+  const { user, profile } = useAuth() 
   const isDark = theme === 'dark'
   
   const [isOpen, setIsOpen] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [isTyping, setIsTyping] = useState(false)
+  const navigate = useNavigate()
   
   // Initial greeting message
   const [messages, setMessages] = useState([
@@ -41,7 +45,7 @@ export default function ChatWidget() {
     setIsTyping(true)
     
     try {
-      // 2. Format the message history for OpenAI (removing any UI-only properties if we had them)
+      // 2. Format the message history for OpenAI
       const apiMessages = newMessages.map(msg => ({
         role: msg.role,
         content: msg.content
@@ -52,13 +56,17 @@ export default function ChatWidget() {
         body: { 
           messages: apiMessages,
           userContext: {
+            id: user?.id, // CRITICAL FIX: The Gatekeeper needs this to deduct credits!
             name: profile?.full_name,
             filiere: profile?.filiere
           }
         }
       })
 
-      if (error) throw error
+      if (error) {
+        const errorData = await error.context?.json().catch(() => null)
+        throw new Error(errorData?.error || error.message)
+      }
 
       // 4. Add the AI's reply to the UI
       setMessages(prev => [...prev, { 
@@ -68,9 +76,16 @@ export default function ChatWidget() {
 
     } catch (error) {
       console.error("Erreur du Chatbot:", error)
+      
+      // NEW: Handle Out of Credits error gracefully
+      let errorMessage = "Désolé, je rencontre des difficultés techniques pour le moment. 🔌"
+      if (error.message?.includes('OUT_OF_CREDITS')) {
+        errorMessage = "⚡ **Énergie épuisée !** Tu as utilisé tes 10 requêtes pour aujourd'hui. Reviens demain !"
+      }
+
       setMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: "Désolé, je rencontre des difficultés techniques pour le moment. 🔌" 
+        content: errorMessage 
       }])
     } finally {
       setIsTyping(false)
@@ -87,21 +102,37 @@ export default function ChatWidget() {
         } ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-white border-gray-200'} border rounded-3xl shadow-2xl w-[350px] sm:w-[400px] h-[500px] max-h-[80vh]`}
       >
         {/* Header */}
-        <div className={`p-4 border-b flex justify-between items-center ${isDark ? 'border-gray-800 bg-[#07090F]' : 'border-gray-100 bg-gray-50'}`}>
+        <div className={`p-4 border-b flex justify-between items-center ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-[var(--accent)] border-transparent text-white rounded-t-2xl'}`}>
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--accent)] to-purple-500 flex items-center justify-center text-white shadow-md">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            <div className="relative flex-shrink-0">
+              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shadow-inner">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09l2.846.813-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.428-1.428L13.5 18.75l1.178-.394a2.25 2.25 0 001.428-1.428l.394-1.178.394 1.178a2.25 2.25 0 001.428 1.428l1.178.394-1.178.394a2.25 2.25 0 00-1.428 1.428z" />
+                </svg>
+              </div>
+              <div className={`absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 ${isDark ? 'border-[#11131A]' : 'border-[var(--accent)]'}`}></div>
             </div>
+            
             <div>
-              <h3 className="font-bold font-syne text-sm">UniAssistant</h3>
-              <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> En ligne
-              </p>
+              <h3 className="font-bold font-syne text-sm leading-tight flex items-center gap-2">
+                UniAssistant
+              </h3>
+              <p className="text-[10px] opacity-80 font-medium">Propulsé par Llama 3.1</p>
             </div>
           </div>
-          <button onClick={() => setIsOpen(false)} className="p-2 text-gray-400 hover:text-red-500 transition-colors rounded-full hover:bg-red-500/10">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+          
+          <div className="flex items-center gap-1">
+            <button 
+              onClick={() => { setIsOpen(false); navigate('/chat'); }} 
+              className="p-1.5 rounded-lg hover:bg-white/20 transition-colors"
+              title="Ouvrir en plein écran"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+            </button>
+            <button onClick={() => setIsOpen(false)} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
         </div>
 
         {/* Messages Area */}
@@ -109,7 +140,7 @@ export default function ChatWidget() {
           {messages.map((msg, index) => (
             <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div 
-                className={`max-w-[85%] p-3.5 rounded-2xl text-sm leading-relaxed ${
+                className={`max-w-[85%] p-3.5 rounded-2xl text-sm leading-relaxed prose prose-sm max-w-none ${msg.role === 'user' || isDark ? 'prose-invert' : ''} ${
                   msg.role === 'user' 
                     ? 'bg-[var(--accent)] text-white rounded-br-sm shadow-md shadow-[var(--accent-glow)]' 
                     : isDark 
@@ -117,7 +148,8 @@ export default function ChatWidget() {
                       : 'bg-gray-100 text-gray-800 rounded-bl-sm border border-gray-200'
                 }`}
               >
-                {msg.content}
+                {/* NEW: Render with Markdown! */}
+                <ReactMarkdown>{msg.content}</ReactMarkdown>
               </div>
             </div>
           ))}
