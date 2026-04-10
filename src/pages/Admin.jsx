@@ -82,11 +82,18 @@ export default function Admin() {
     setVerifications(current => current.filter(v => v.id !== requestId))
   }
 
-  // --- NEW: Revoke Verification ---
+  // --- Revoke Verification ---
   const handleRevokeVerification = async (userId) => {
     if (!window.confirm("Voulez-vous vraiment révoquer le badge de cet utilisateur ?")) return
+    
+    // 1. On retire le badge du profil
     const { error } = await supabase.from('profiles').update({ is_verified: false }).eq('id', userId)
+    
     if (!error) {
+      // 2. CRUCIAL : On supprime l'ancienne demande pour que la page Settings de l'utilisateur se réinitialise !
+      await supabase.from('verification_requests').delete().eq('user_id', userId)
+      
+      // 3. On met à jour l'interface Admin
       setUsers(current => current.map(u => u.id === userId ? { ...u, is_verified: false } : u))
     }
   }

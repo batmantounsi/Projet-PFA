@@ -56,6 +56,15 @@ export default function Settings() {
     else alert("Erreur: " + error.message)
     setIsSubmitting(false)
   }
+  // --- Reset Request Logic ---
+  const handleResetRequest = async () => {
+    // Delete the rejected request from the database so they can start fresh
+    await supabase.from('verification_requests').delete().eq('user_id', user.id)
+    
+    // Reset the UI states
+    setVerificationStatus(null)
+    setReason('')
+  }
 
   // --- NEW: Send Reset Link Logic ---
   const handleSendResetLink = async () => {
@@ -146,20 +155,48 @@ export default function Settings() {
                   </div>
                 </div>
               ) : verificationStatus === 'pending' ? (
-                <div className={`p-4 rounded-2xl border ${isDark ? 'bg-gray-800/40 border-gray-700' : 'bg-gray-50 border-gray-200'} flex items-start gap-3`}>
-                  <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin flex-shrink-0 mt-0.5"></div>
-                  <div>
-                    <p className="font-bold text-sm mb-1">Demande en cours d'examen</p>
-                    <p className="text-xs opacity-70">Votre demande a été envoyée aux administrateurs. Vous recevrez une réponse sous peu.</p>
+                <div className="flex flex-col gap-4">
+                  <div className={`p-4 rounded-2xl border ${isDark ? 'bg-gray-800/40 border-gray-700' : 'bg-gray-50 border-gray-200'} flex items-start gap-3`}>
+                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin flex-shrink-0 mt-0.5"></div>
+                    <div>
+                      <p className="font-bold text-sm mb-1">Demande en cours d'examen</p>
+                      <p className="text-xs opacity-70">Votre demande a été envoyée aux administrateurs. Vous recevrez une réponse sous peu.</p>
+                    </div>
                   </div>
+                  
+                  {/* NEW: The Cancel Button */}
+                  <button 
+                    onClick={handleResetRequest}
+                    className={`self-start px-5 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 ${
+                      isDark 
+                        ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' 
+                        : 'bg-gray-200/60 text-gray-600 hover:bg-gray-300/60'
+                    }`}
+                  >
+                    Annuler la demande
+                  </button>
                 </div>
               ) : verificationStatus === 'rejected' ? (
-                 <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
-                   <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                   <div>
-                     <p className="font-bold text-red-500 text-sm mb-1">Demande refusée</p>
-                     <p className="text-xs text-red-400">Votre demande de vérification a été refusée par l'administration. Vous pouvez soumettre une nouvelle demande.</p>
+                 <div className="flex flex-col gap-4">
+                   <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
+                     <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                     <div>
+                       <p className="font-bold text-red-500 text-sm mb-1">Demande refusée</p>
+                       <p className="text-xs text-red-400">Votre demande de vérification a été refusée par l'administration. Vous pouvez soumettre une nouvelle demande.</p>
+                     </div>
                    </div>
+                   
+                   {/* NEW: The Try Again Button */}
+                   <button 
+                     onClick={handleResetRequest}
+                     className={`self-start px-5 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 ${
+                       isDark 
+                         ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' 
+                         : 'bg-red-50 text-red-600 hover:bg-red-100'
+                     }`}
+                   >
+                     Faire une nouvelle demande
+                   </button>
                  </div>
               ) : (
                 <form onSubmit={handleRequestVerification} className="flex flex-col gap-4 mt-2">
