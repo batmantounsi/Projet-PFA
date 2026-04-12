@@ -62,11 +62,28 @@ Deno.serve(async (req: Request) => {
       throw new Error("Impossible de déduire les crédits de la base de données.")
     }
 
-    // 5. Call Groq AI (Only runs if the DB successfully updated)
+    // 5. NEW: Fetch Real-Time Campus Context (Radar FSM)
+    const { data: recentReports } = await supabaseClient
+      .from('reports')
+      .select('type, title, description')
+      .order('created_at', { ascending: false })
+      .limit(5)
+
+    let campusContext = "Aucun incident récent signalé."
+    if (recentReports && recentReports.length > 0) {
+      campusContext = recentReports.map(r => `- [${r.type}] ${r.title}: ${r.description}`).join('\n')
+    }
+
+    // 6. Call Groq AI with Campus Context
     const groqApiKey = Deno.env.get('GROQ_API_KEY')
     const systemPrompt = {
       role: 'system',
-      content: `Tu es UniAssistant, l'IA officielle d'UniPlatform. Tu parles à ${userContext?.name || 'un étudiant'}. Ton ton est amical, utile, concis et tu utilises le tutoiement. Réponds toujours en français.`
+      content: `Tu es UniAssistant, l'IA officielle d'UniPlatform de la Faculté des Sciences de Monastir (FSM). Tu parles à ${userContext?.name || 'un étudiant'}. Ton ton est amical, concis et tu utilises le tutoiement. Réponds toujours en français.
+
+Voici les derniers signalements en direct sur le campus (Radar FSM) :
+${campusContext}
+
+Règle stricte: Utilise ces informations UNIQUEMENT si l'étudiant pose une question sur l'état du campus, les profs absents, ou les problèmes matériels. Sinon, comporte-toi comme un assistant normal.`
     }
 
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {

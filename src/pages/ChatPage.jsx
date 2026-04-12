@@ -141,6 +141,29 @@ export default function ChatPage() {
       setIsLoading(false)
     }
   }
+  const handleDeleteChat = async (e, chatId) => {
+    e.stopPropagation() // Prevents triggering the active chat selection
+    if (!window.confirm("Es-tu sûr de vouloir supprimer cette discussion ?")) return
+
+    // Optimistic UI Update
+    const updatedConversations = conversations.filter(c => c.id !== chatId)
+    setConversations(updatedConversations)
+    
+    if (activeChatId === chatId) {
+      if (updatedConversations.length > 0) {
+        setActiveChatId(updatedConversations[0].id)
+      } else {
+        createNewChat()
+      }
+    }
+
+    // Delete from Database (Messages are auto-deleted due to ON DELETE CASCADE)
+    const { error } = await supabase.from('conversations').delete().eq('id', chatId)
+    if (error) {
+      alert("Erreur lors de la suppression.")
+      // Optional: Refetch conversations to revert optimistic update if it failed
+    }
+  }
 
   return (
     <div className={`h-screen flex flex-col transition-colors duration-300 ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
@@ -159,14 +182,31 @@ export default function ChatPage() {
           <div className="flex-1 overflow-y-auto px-2 pb-4 space-y-1">
             <p className="text-xs font-bold uppercase tracking-wider opacity-50 px-3 py-2">Historique</p>
             {conversations.map(chat => (
-              <button 
+              <div 
                 key={chat.id} 
+                className={`group w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                  activeChatId === chat.id 
+                    ? (isDark ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-900') 
+                    : (isDark ? 'text-gray-400 hover:bg-gray-800/50' : 'text-gray-600 hover:bg-gray-200/50')
+                }`}
                 onClick={() => setActiveChatId(chat.id)}
-                className={`w-full text-left px-3 py-3 rounded-xl text-sm font-medium transition-colors truncate flex items-center gap-3 ${activeChatId === chat.id ? (isDark ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-900') : (isDark ? 'text-gray-400 hover:bg-gray-800/50' : 'text-gray-600 hover:bg-gray-200/50')}`}
               >
-                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
-                {chat.title}
-              </button>
+                <div className="flex items-center gap-3 truncate">
+                  <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+                  <span className="truncate">{chat.title}</span>
+                </div>
+                
+                {/* Delete Button (Visible on hover) */}
+                <button 
+                  onClick={(e) => handleDeleteChat(e, chat.id)}
+                  className={`p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all active:scale-95 ${
+                    isDark ? 'hover:bg-red-500/20 text-red-400' : 'hover:bg-red-50 text-red-600'
+                  }`}
+                  title="Supprimer la discussion"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </button>
+              </div>
             ))}
           </div>
         </div>
