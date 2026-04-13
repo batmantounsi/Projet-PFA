@@ -21,10 +21,10 @@ export const AuthProvider = ({ children }) => {
         return
       }
 
-      // UPDATED: Fetch the whole profile, not just ban details!
+      // CRITICAL FIX: Select '*' so we get subscription_plan and ai_credits!
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url, full_name, username, is_verified, role, banned_until, ban_reason')
+        .select('*')
         .eq('id', sessionUser.id)
         .single()
 
@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
         })
       } else {
         setUser(sessionUser)
-        setProfile(data) // Save the profile globally!
+        setProfile(data) // The profile now contains the subscription data!
         setBanDetails(null)
       }
       setLoading(false)

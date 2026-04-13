@@ -2,18 +2,19 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
+import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 
 export default function Settings() {
-  const { user } = useAuth()
+  const { user, profile, setProfile } = useAuth()
   const { theme, toggle } = useTheme()
+  const navigate = useNavigate()
   const isDark = theme === 'dark'
   
-  const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   
   // UI State
-  const [activeTab, setActiveTab] = useState('verification') // 'verification', 'security', 'preferences'
+  const [activeTab, setActiveTab] = useState('verification') // 'verification', 'security', 'subscription', 'preferences'
 
   // Verification State
   const [verificationStatus, setVerificationStatus] = useState(null)
@@ -24,16 +25,21 @@ export default function Settings() {
   const [passwordLoading, setPasswordLoading] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' })
 
+  // Subscription State
+  const [isCancelling, setIsCancelling] = useState(false)
+
   useEffect(() => {
     if (!user) return
 
     const fetchSettingsData = async () => {
-      const { data: profileData } = await supabase.from('profiles').select('is_verified').eq('id', user.id).single()
-      setProfile(profileData)
-
-      const { data: requestData } = await supabase.from('verification_requests').select('status, reason').eq('user_id', user.id).single()
+      // CRITICAL FIX: Use maybeSingle() instead of single() to prevent 406 console errors
+      const { data: requestData } = await supabase
+        .from('verification_requests')
+        .select('status, reason')
+        .eq('user_id', user.id)
+        .maybeSingle() 
       
-      if (profileData?.is_verified) {
+      if (profile?.is_verified) {
         setVerificationStatus('approved')
       } else if (requestData) {
         setVerificationStatus(requestData.status)
@@ -43,7 +49,7 @@ export default function Settings() {
     }
 
     fetchSettingsData()
-  }, [user])
+  }, [user, profile])
 
   // --- ACTIONS ---
 
@@ -57,7 +63,12 @@ export default function Settings() {
     setIsSubmitting(false)
   }
 
-  // --- NEW: Send Reset Link Logic ---
+  const handleResetRequest = async () => {
+    await supabase.from('verification_requests').delete().eq('user_id', user.id)
+    setVerificationStatus(null)
+    setReason('')
+  }
+
   const handleSendResetLink = async () => {
     setPasswordLoading(true)
     setPasswordMessage({ type: '', text: '' })
@@ -72,6 +83,25 @@ export default function Settings() {
       setPasswordMessage({ type: 'success', text: 'Un lien de réinitialisation sécurisé a été envoyé à votre adresse email.' })
     }
     setPasswordLoading(false)
+  }
+
+  // --- NEW: Cancel Subscription Logic ---
+  const handleCancelSubscription = async () => {
+    if (!window.confirm("Voulez-vous vraiment résilier votre abonnement ? Vous repasserez au forfait Gratuit (10 requêtes par jour).")) return
+    setIsCancelling(true)
+
+    const { error } = await supabase.from('profiles').update({
+      subscription_plan: 'free',
+      ai_credits: 10
+    }).eq('id', user.id)
+
+    if (!error) {
+      setProfile({ ...profile, subscription_plan: 'free', ai_credits: 10 })
+      alert("Votre abonnement a été résilié avec succès.")
+    } else {
+      alert("Erreur lors de la résiliation.")
+    }
+    setIsCancelling(false)
   }
 
   if (loading) {
@@ -112,6 +142,15 @@ export default function Settings() {
             Sécurité
           </button>
 
+          {/* NEW: Subscription Tab */}
+          <button 
+            onClick={() => setActiveTab('subscription')}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left ${activeTab === 'subscription' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}`}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            Abonnement
+          </button>
+
           <button 
             onClick={() => setActiveTab('preferences')}
             className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left ${activeTab === 'preferences' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}`}
@@ -146,20 +185,36 @@ export default function Settings() {
                   </div>
                 </div>
               ) : verificationStatus === 'pending' ? (
-                <div className={`p-4 rounded-2xl border ${isDark ? 'bg-gray-800/40 border-gray-700' : 'bg-gray-50 border-gray-200'} flex items-start gap-3`}>
-                  <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin flex-shrink-0 mt-0.5"></div>
-                  <div>
-                    <p className="font-bold text-sm mb-1">Demande en cours d'examen</p>
-                    <p className="text-xs opacity-70">Votre demande a été envoyée aux administrateurs. Vous recevrez une réponse sous peu.</p>
+                <div className="flex flex-col gap-4">
+                  <div className={`p-4 rounded-2xl border ${isDark ? 'bg-gray-800/40 border-gray-700' : 'bg-gray-50 border-gray-200'} flex items-start gap-3`}>
+                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin flex-shrink-0 mt-0.5"></div>
+                    <div>
+                      <p className="font-bold text-sm mb-1">Demande en cours d'examen</p>
+                      <p className="text-xs opacity-70">Votre demande a été envoyée aux administrateurs. Vous recevrez une réponse sous peu.</p>
+                    </div>
                   </div>
+                  <button 
+                    onClick={handleResetRequest}
+                    className={`self-start px-5 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 ${isDark ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' : 'bg-gray-200/60 text-gray-600 hover:bg-gray-300/60'}`}
+                  >
+                    Annuler la demande
+                  </button>
                 </div>
               ) : verificationStatus === 'rejected' ? (
-                 <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
-                   <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                   <div>
-                     <p className="font-bold text-red-500 text-sm mb-1">Demande refusée</p>
-                     <p className="text-xs text-red-400">Votre demande de vérification a été refusée par l'administration. Vous pouvez soumettre une nouvelle demande.</p>
+                 <div className="flex flex-col gap-4">
+                   <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
+                     <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                     <div>
+                       <p className="font-bold text-red-500 text-sm mb-1">Demande refusée</p>
+                       <p className="text-xs text-red-400">Votre demande de vérification a été refusée par l'administration. Vous pouvez soumettre une nouvelle demande.</p>
+                     </div>
                    </div>
+                   <button 
+                     onClick={handleResetRequest}
+                     className={`self-start px-5 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 ${isDark ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
+                   >
+                     Faire une nouvelle demande
+                   </button>
                  </div>
               ) : (
                 <form onSubmit={handleRequestVerification} className="flex flex-col gap-4 mt-2">
@@ -184,7 +239,7 @@ export default function Settings() {
             </div>
           )}
 
-          {/* --- UPDATED TAB 2: SECURITY --- */}
+          {/* TAB 2: SECURITY */}
           {activeTab === 'security' && (
             <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
               <div className="flex items-center gap-4 mb-6">
@@ -229,7 +284,68 @@ export default function Settings() {
             </div>
           )}
 
-          {/* TAB 3: PREFERENCES */}
+          {/* NEW TAB: SUBSCRIPTION */}
+          {activeTab === 'subscription' && (
+            <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
+              <div className="flex items-center gap-4 mb-8">
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-600'}`}>
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold font-syne">Abonnement IA</h2>
+                  <p className="opacity-60 text-sm">Gérez votre forfait UniAssistant et vos crédits.</p>
+                </div>
+              </div>
+
+              <div className={`p-6 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+                  <div>
+                    <p className="text-sm opacity-60 font-bold uppercase tracking-wider mb-1">Forfait actuel</p>
+                    <div className="flex items-center gap-3">
+                      <p className="text-3xl font-black font-syne capitalize text-[var(--accent)]">
+                        {profile?.subscription_plan === 'promax' ? 'Pro Max' : profile?.subscription_plan || 'Gratuit'}
+                      </p>
+                      {(!profile?.subscription_plan || profile?.subscription_plan === 'free') && (
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-500/10 text-gray-500">Limité</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="md:text-right">
+                    <p className="text-sm opacity-60 font-bold uppercase tracking-wider mb-1">Énergie restante</p>
+                    <p className="text-3xl font-black">
+                      {profile?.ai_credits || 0} 
+                      <span className="text-[var(--accent)] ml-1">⚡</span>
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button 
+                    onClick={() => navigate('/pricing')}
+                    className="flex-1 bg-[var(--accent)] hover:brightness-110 active:scale-95 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-[var(--accent-glow)] flex items-center justify-center"
+                  >
+                    Voir les forfaits
+                  </button>
+
+                  {profile?.subscription_plan && profile?.subscription_plan !== 'free' && (
+                    <button 
+                      onClick={handleCancelSubscription}
+                      disabled={isCancelling}
+                      className={`flex-1 px-6 py-3 rounded-xl font-bold transition-all active:scale-95 flex items-center justify-center ${isDark ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
+                    >
+                      {isCancelling ? (
+                        <div className="w-5 h-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                      ) : (
+                        'Résilier mon abonnement'
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: PREFERENCES */}
           {activeTab === 'preferences' && (
             <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
               <div className="flex items-center gap-4 mb-8">
