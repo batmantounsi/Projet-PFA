@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import Navbar from '../components/Navbar'
+import { BADGES } from '../constants/Badges'
 
 export default function Settings() {
   const { user } = useAuth()
@@ -28,12 +29,25 @@ export default function Settings() {
     if (!user) return
 
     const fetchSettingsData = async () => {
-      const { data: profileData } = await supabase.from('profiles').select('is_verified').eq('id', user.id).single()
-      setProfile(profileData)
+      // 1. CRITICAL FIX: Fetch the absolute latest profile data (XP, Badges, etc.)
+      const { data: freshProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single()
+        
+      if (freshProfile) {
+        setProfile(freshProfile) // Update the global state instantly
+      }
 
-      const { data: requestData } = await supabase.from('verification_requests').select('status, reason').eq('user_id', user.id).single()
+      // 2. Fetch Verification Status
+      const { data: requestData } = await supabase
+        .from('verification_requests')
+        .select('status, reason')
+        .eq('user_id', user.id)
+        .maybeSingle()
       
-      if (profileData?.is_verified) {
+      if (freshProfile?.is_verified) {
         setVerificationStatus('approved')
       } else if (requestData) {
         setVerificationStatus(requestData.status)
@@ -43,8 +57,9 @@ export default function Settings() {
     }
 
     fetchSettingsData()
-  }, [user])
-
+  // NOTE: Make sure 'profile' is NOT in this dependency array below, 
+  // or it will cause an infinite loop! Just 'user' is perfect.
+  }, [user, setProfile])
   // --- ACTIONS ---
 
   const handleRequestVerification = async (e) => {
@@ -266,40 +281,116 @@ export default function Settings() {
             </div>
           )}
 
-          {/* TAB 3: PREFERENCES */}
+          {/* TAB 4: PREFERENCES & COSMETICS */}
           {activeTab === 'preferences' && (
-            <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
-              <div className="flex items-center gap-4 mb-8">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /></svg>
+            <div className="flex flex-col gap-6">
+              
+              {/* Theme Settings */}
+              <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
+                <div className="flex items-center gap-4 mb-8">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /></svg>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold font-syne">Préférences</h2>
+                    <p className="opacity-60 text-sm">Personnalisez votre expérience.</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold font-syne">Préférences</h2>
-                  <p className="opacity-60 text-sm">Personnalisez votre expérience.</p>
+
+                <div className={`flex items-center justify-between p-4 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-lg ${isDark ? 'bg-gray-800 text-gray-300' : 'bg-white text-gray-600 shadow-sm'}`}>
+                      {isDark ? (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+                      ) : (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-bold text-sm">Thème Sombre</p>
+                      <p className="text-xs opacity-60">Protégez vos yeux la nuit.</p>
+                    </div>
+                  </div>
+
+                  <button 
+                    onClick={toggle}
+                    className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-1 focus:outline-none ${isDark ? 'bg-[var(--accent)]' : 'bg-gray-300'}`}
+                  >
+                    <div className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-0'}`}></div>
+                  </button>
                 </div>
               </div>
 
-              <div className={`flex items-center justify-between p-4 rounded-2xl border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${isDark ? 'bg-gray-800 text-gray-300' : 'bg-white text-gray-600 shadow-sm'}`}>
-                    {isDark ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-                    )}
+              {/* NEW: Badge Showcase & Cosmetics */}
+              <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
+                <div className="flex items-center gap-4 mb-6">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDark ? 'bg-amber-500/10 text-amber-500' : 'bg-amber-100 text-amber-600'}`}>
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
                   </div>
                   <div>
-                    <p className="font-bold text-sm">Thème Sombre</p>
-                    <p className="text-xs opacity-60">Protégez vos yeux la nuit.</p>
+                    <h2 className="text-xl font-bold font-syne">Inventaire des Badges</h2>
+                    <p className="opacity-60 text-sm">Choisissez le badge à afficher sur votre profil.</p>
                   </div>
                 </div>
 
-                <button 
-                  onClick={toggle}
-                  className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-1 focus:outline-none ${isDark ? 'bg-[var(--accent)]' : 'bg-gray-300'}`}
-                >
-                  <div className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-0'}`}></div>
-                </button>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                  {/* Unequip Button */}
+                  <button 
+                    onClick={async () => {
+                      await supabase.from('profiles').update({ selected_badge: null }).eq('id', user.id);
+                      setProfile(prev => ({ ...prev, selected_badge: null }));
+                    }}
+                    className={`relative p-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                      !profile?.selected_badge 
+                        ? `border-[var(--accent)] bg-[var(--accent-dim)]` 
+                        : isDark ? 'border-gray-700/50 bg-gray-800/30 hover:border-gray-600' : 'border-gray-200 bg-gray-50 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="w-10 h-10 mb-2 flex items-center justify-center opacity-40">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">Aucun</span>
+                  </button>
+
+                  {/* Level Badges Map */}
+                  {BADGES.map((badge) => {
+                    const userLevel = Math.floor((profile?.xp || 0) / 100);
+                    const isUnlocked = userLevel >= badge.reqLevel;
+                    const isEquipped = profile?.selected_badge === badge.id;
+                    
+                    return (
+                      <button 
+                        key={badge.id}
+                        disabled={!isUnlocked}
+                        onClick={async () => {
+                          if (isUnlocked) {
+                            await supabase.from('profiles').update({ selected_badge: badge.id }).eq('id', user.id);
+                            setProfile(prev => ({ ...prev, selected_badge: badge.id }));
+                          }
+                        }}
+                        className={`relative p-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                          isEquipped 
+                            ? `border-[var(--accent)] ${badge.bgClass} shadow-[0_0_15px_rgba(var(--accent-rgb),0.2)]`
+                            : isUnlocked 
+                              ? `${isDark ? 'border-gray-700/50 bg-gray-800/30 hover:border-gray-600' : 'border-gray-200 bg-gray-50 hover:border-gray-300'}`
+                              : `opacity-50 cursor-not-allowed ${isDark ? 'border-gray-800 bg-black/20' : 'border-gray-100 bg-gray-100/50'}`
+                        }`}
+                      >
+                        {isEquipped && (
+                          <div className="absolute -top-2 -right-2 w-6 h-6 bg-[var(--accent)] rounded-full flex items-center justify-center text-white shadow-md">
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                          </div>
+                        )}
+                        
+                        <div className={`mb-2 transition-transform duration-300 ${isUnlocked ? `${badge.colorClass} drop-shadow-md group-hover:scale-110` : 'text-gray-400'}`}>
+                          {isUnlocked ? badge.icon : <svg className="w-8 h-8 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>}
+                        </div>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isUnlocked ? '' : 'opacity-50'}`}>{badge.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="text-xs opacity-50 mt-4 text-center">Plus vous participez sur la plateforme, plus vous débloquez de badges ! D'autres badges exclusifs arriveront lors d'événements spéciaux.</p>
               </div>
 
             </div>
