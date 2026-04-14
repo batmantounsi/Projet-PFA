@@ -8,6 +8,11 @@ import Feed from './pages/Feed'
 import Admin from './pages/Admin'
 import Settings from './pages/Settings'
 import ResetPassword from './pages/ResetPassword'
+import Freelance from './pages/Freelance'
+import FreelanceJobs from './pages/FreelanceJobs'
+import FreelanceHub from './pages/FreelanceHub'
+import FreelanceClient from './pages/FreelanceClient'
+import FreelanceLayout from './layouts/FreelanceLayout'
 
 // Redirects to /feed if already logged in
 function PublicRoute({ children }) {
@@ -49,6 +54,19 @@ function AppRoutes() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        
+        {/* --- L'ÉCOSYSTÈME FREELANCE --- */}
+        
+        {/* 1. The Cinematic Gateway (NO Sidebar) */}
+        <Route path="/freelance" element={<PrivateRoute><Freelance /></PrivateRoute>} />
+        
+        {/* 2. The SaaS Workspace (WITH Sidebar) */}
+        <Route element={<PrivateRoute><FreelanceLayout /></PrivateRoute>}>
+          <Route path="/freelance/jobs" element={<FreelanceJobs />} />
+          <Route path="/freelance/hub" element={<FreelanceHub />} />
+          <Route path="/freelance/client" element={<FreelanceClient />} />
+        </Route>
+        
       </Routes>
     </BrowserRouter>
   )

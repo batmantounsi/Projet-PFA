@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import Navbar from '../components/Navbar'
+import AdminFreelance from '../components/AdminFreelance'
 
 // Premium Verification Badge SVG
 const VerifiedBadge = ({ className = "w-4 h-4 inline-block ml-1 text-[var(--accent)]" }) => (
@@ -60,7 +61,6 @@ export default function Admin() {
   }
 
   const fetchUsers = async () => {
-    // ADDED is_verified to the query
     const { data } = await supabase.from('profiles').select('id, full_name, username, email, role, avatar_url, banned_until, ban_reason, is_verified').order('created_at', { ascending: false })
     setUsers(data || [])
   }
@@ -74,7 +74,6 @@ export default function Admin() {
     if (action === 'approved') {
       await supabase.from('profiles').update({ is_verified: true }).eq('id', userId)
       await supabase.from('verification_requests').update({ status: 'approved' }).eq('id', requestId)
-      // Update local users state instantly
       setUsers(current => current.map(u => u.id === userId ? { ...u, is_verified: true } : u))
     } else {
       await supabase.from('verification_requests').update({ status: 'rejected' }).eq('id', requestId)
@@ -82,18 +81,11 @@ export default function Admin() {
     setVerifications(current => current.filter(v => v.id !== requestId))
   }
 
-  // --- Revoke Verification ---
   const handleRevokeVerification = async (userId) => {
     if (!window.confirm("Voulez-vous vraiment révoquer le badge de cet utilisateur ?")) return
-    
-    // 1. On retire le badge du profil
     const { error } = await supabase.from('profiles').update({ is_verified: false }).eq('id', userId)
-    
     if (!error) {
-      // 2. CRUCIAL : On supprime l'ancienne demande pour que la page Settings de l'utilisateur se réinitialise !
       await supabase.from('verification_requests').delete().eq('user_id', userId)
-      
-      // 3. On met à jour l'interface Admin
       setUsers(current => current.map(u => u.id === userId ? { ...u, is_verified: false } : u))
     }
   }
@@ -200,13 +192,18 @@ export default function Admin() {
             <div className="flex items-center gap-3"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Vérifications</div>
             {verifications.length > 0 && <span className={`text-[10px] px-2 py-0.5 rounded-full ${activeTab === 'verifications' ? 'bg-white/20' : 'bg-blue-500 text-white'}`}>{verifications.length}</span>}
           </button>
+
+          {/* NEW BUTTON FOR FREELANCE ADMIN SPACE */}
+          <button onClick={() => setActiveTab('freelance')} className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left mt-4 border-t ${isDark ? 'border-gray-800' : 'border-gray-200'} pt-4 ${activeTab === 'freelance' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}`}>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg> Espace Freelance
+          </button>
+
         </aside>
 
         <div className="flex-1 flex flex-col gap-6">
           
-          {/* TAB 1: REPORTS (Unchanged) */}
+          {/* TAB 1: REPORTS */}
           {activeTab === 'reports' && (
-             // ... [Reports tab code is completely unchanged] ...
              <div className="animate-smooth-appear flex flex-col gap-6">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div className={`px-5 py-3 rounded-2xl border flex items-center gap-4 ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
@@ -323,9 +320,8 @@ export default function Admin() {
             </div>
           )}
 
-          {/* --- TAB 3: VERIFICATIONS (Unchanged) --- */}
+          {/* TAB 3: VERIFICATIONS */}
           {activeTab === 'verifications' && (
-             // ... [Verifications tab code is completely unchanged] ...
              <div className="animate-smooth-appear flex flex-col gap-6">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div className={`px-5 py-3 rounded-2xl border flex items-center gap-4 ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
@@ -372,6 +368,11 @@ export default function Admin() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* --- NEW TAB 4: FREELANCE ADMIN SPACE --- */}
+          {activeTab === 'freelance' && (
+            <AdminFreelance isDark={isDark} />
           )}
 
         </div>

@@ -129,6 +129,7 @@ export default function Navbar() {
           <h1 className="text-xl font-bold font-syne tracking-wide text-[var(--accent)]">UniPlatform</h1>
           <div className="hidden sm:flex items-center gap-6">
             <Link to="/feed" className={`transition font-medium text-sm ${isActive('/feed') ? 'font-bold border-b-2 border-[var(--accent)] pb-1 text-[var(--accent)]' : 'opacity-60 hover:opacity-100'}`}>Feed</Link>
+            <Link to="/freelance" className={`transition font-medium text-sm ${isActive('/freelance') ? 'font-bold border-b-2 border-[var(--accent)] pb-1 text-[var(--accent)]' : 'opacity-60 hover:opacity-100'}`}>Freelance</Link>
           </div>
         </div>
 
