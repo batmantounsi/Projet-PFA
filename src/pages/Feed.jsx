@@ -35,7 +35,8 @@ const isImage = (url) => {
 }
 
 export default function Feed() {
-  const { user } = useAuth()
+  // NEW: Added setProfile to update XP instantly
+  const { user, setProfile } = useAuth()
   const { theme } = useTheme()
   const isDark = theme === 'dark'
   
@@ -121,6 +122,10 @@ export default function Feed() {
 
     const { error } = await supabase.from('posts').insert([{ author_id: user.id, title, content, file_url: fileUrl }])
     if (!error) {
+      // NEW: Award 15 XP for posting
+      await supabase.rpc('increment_xp', { user_id: user.id, amount: 15 })
+      setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 15 }))
+
       setTitle(''); setContent(''); setFile(null); setIsComposingPost(false);
       if (fileInputRef.current) fileInputRef.current.value = ''
       setLoading(true); fetchPosts();
@@ -166,6 +171,10 @@ export default function Feed() {
       description: reportDescription
     }])
     if (!error) {
+      // NEW: Award 15 XP for creating a report
+      await supabase.rpc('increment_xp', { user_id: user.id, amount: 15 })
+      setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 15 }))
+
       setReportTitle(''); 
       setReportDescription(''); 
       setReportType('Hardware Failure'); 
@@ -289,7 +298,7 @@ export default function Feed() {
                     onFocus={() => setIsComposingReport(true)} 
                     onChange={(e) => setReportTitle(e.target.value)}
                     className={`w-full text-lg font-medium focus:outline-none bg-transparent transition-colors ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
-                  />
+                 />
               </div>
 
               <div className={`transition-[max-height,opacity,padding] duration-500 ease-out px-6 ${isComposingReport || reportTitle ? 'max-h-[500px] opacity-100 pb-6' : 'max-h-0 opacity-0 overflow-hidden'}`}>
@@ -306,7 +315,7 @@ export default function Feed() {
                  <textarea 
                     placeholder="Décris brièvement le problème..." value={reportDescription} onChange={(e) => setReportDescription(e.target.value)} rows={1}
                     className={`flex-1 p-3.5 rounded-2xl border focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 transition resize-none text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-gray-300 placeholder-gray-600' : 'bg-gray-50 border-gray-200 text-gray-700 placeholder-gray-400'}`}
-                  />
+                 />
                </div>
                
                <div className="flex justify-end items-center gap-3">

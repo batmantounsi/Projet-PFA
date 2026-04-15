@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
+// NEW: Imported useAuth so we can update XP on comment creation
+import { useAuth } from '../context/AuthContext'
 
 export default function CommentSection({ postId, user, isDark }) {
+  // Destructured setProfile from AuthContext to award XP locally
+  const { setProfile } = useAuth()
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
   const [text, setText] = useState('')
@@ -50,6 +54,10 @@ export default function CommentSection({ postId, user, isDark }) {
     }]).select('*, profiles:author_id(full_name, avatar_url)').single()
 
     if (!error && data) {
+      // NEW: Award 5 XP for commenting
+      await supabase.rpc('increment_xp', { user_id: user.id, amount: 5 })
+      setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 5 }))
+
       setComments([...comments, data]) // Optimistic UI update
       setText('')
       setReplyTo(null)
@@ -57,7 +65,7 @@ export default function CommentSection({ postId, user, isDark }) {
     setIsSubmitting(false)
   }
 
-  // --- NEW: Handle Comment Deletion ---
+  // --- Handle Comment Deletion ---
   const handleDeleteComment = async (commentId) => {
     if (!window.confirm("Supprimer ce commentaire ?")) return;
     
@@ -98,7 +106,6 @@ export default function CommentSection({ postId, user, isDark }) {
                {new Date(comment.created_at).toLocaleDateString('fr-FR')}
              </span>
              
-             {/* UPDATED: Delete Button for Comments */}
              {comment.author_id === user.id && (
                <button 
                  onClick={() => handleDeleteComment(comment.id)} 

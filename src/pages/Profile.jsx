@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import Navbar from '../components/Navbar'
 import Cropper from 'react-easy-crop'
+import LevelBadge from '../components/LevelBadge'
 
 // Premium Verification Badge SVG
 const VerifiedBadge = ({ className = "w-6 h-6 inline-block ml-1.5 mb-1 text-[var(--accent)]" }) => (
@@ -119,7 +120,7 @@ export default function Profile() {
       if (urlUsername) {
         const { data: targetProfile, error } = await supabase
           .from('profiles')
-          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified')
+          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge')
           .eq('username', urlUsername).single();
         if (error || !targetProfile) {
           setUserNotFound(true); setLoadingProfile(false); setLoadingActivity(false); return;
@@ -133,7 +134,7 @@ export default function Profile() {
         setIsOwnProfile(true);
         const { data: profileData } = await supabase
           .from('profiles')
-          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified')
+          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge')
           .eq('id', user.id).single();
         if (profileData) {
           setDbProfile(profileData);
@@ -303,7 +304,6 @@ export default function Profile() {
           <div className="px-4 sm:px-8 relative -mt-16 sm:-mt-20 flex justify-between items-end mb-6">
             <div className={`w-32 h-32 sm:w-40 sm:h-40 rounded-full border-8 ${isDark ? 'border-[#07090F] bg-gray-700/50' : 'border-[#FAFAFA] bg-gray-300/50'}`}></div>
             
-            {/* UPDATED SKELETON: Now shows two blocks for the two stats */}
             <div className="hidden sm:flex gap-6 mb-4">
               <div className={`h-12 w-20 rounded-xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
               <div className={`h-12 w-20 rounded-xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
@@ -314,7 +314,8 @@ export default function Profile() {
             <div className={`h-4 w-32 rounded-md mb-8 ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
           </div>
         </div>
-        <aside className="w-full lg:w-80 flex-shrink-0 animate-pulse">
+        <aside className="w-full lg:w-80 flex-shrink-0 animate-pulse flex flex-col gap-6">
+           <div className={`w-full h-28 rounded-3xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
            <div className={`w-full h-64 rounded-3xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
         </aside>
       </main>
@@ -440,26 +441,29 @@ export default function Profile() {
           <div className="px-4 sm:px-8 relative mb-10">
             <div className="relative -mt-16 sm:-mt-20 flex justify-between items-end">
               
-              <div className={`relative z-10 ${isOwnProfile ? 'group cursor-pointer' : ''}`} onClick={() => openModal('avatar')}>
-                <div className={`w-32 h-32 sm:w-40 sm:h-40 rounded-full border-8 flex items-center justify-center text-5xl font-bold shadow-xl overflow-hidden relative transition-transform duration-200 ${isOwnProfile ? 'hover:scale-[1.02]' : ''} ${isDark ? 'border-[#07090F] bg-[var(--surface2)] text-white' : 'border-[#FAFAFA] bg-white text-gray-800'}`}>
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    initialChar
-                  )}
-                  {isOwnProfile && (
-                    <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                      <svg className="w-8 h-8 text-white mb-1 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                      <span className="text-white text-xs font-bold uppercase tracking-wider drop-shadow-md">Modifier</span>
-                    </div>
-                  )}
+              <div className="relative z-10">
+                {/* The Avatar */}
+                <div className={`${isOwnProfile ? 'group cursor-pointer' : ''}`} onClick={() => openModal('avatar')}>
+                  <div className={`w-32 h-32 sm:w-40 sm:h-40 rounded-full border-8 flex items-center justify-center text-5xl font-bold shadow-xl overflow-hidden relative transition-transform duration-200 ${isOwnProfile ? 'hover:scale-[1.02]' : ''} ${isDark ? 'border-[#07090F] bg-[var(--surface2)] text-white' : 'border-[#FAFAFA] bg-white text-gray-800'}`}>
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      initialChar
+                    )}
+                    {isOwnProfile && (
+                      <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <svg className="w-8 h-8 text-white mb-1 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="text-white text-xs font-bold uppercase tracking-wider drop-shadow-md">Modifier</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+                
               </div>
               
               {/* --- FIXED STATS & BUTTONS LAYOUT --- */}
               <div className="flex gap-6 sm:gap-8 mb-4 items-center">
                 
-                {/* NEW: Friends Counter */}
                 <div className="text-center hidden sm:block">
                   <span className="block text-3xl font-bold font-syne text-[var(--accent)]">{profileFriends.length}</span>
                   <span className="text-xs uppercase tracking-wider opacity-60 font-semibold">Amis</span>
@@ -470,7 +474,7 @@ export default function Profile() {
                   <span className="text-xs uppercase tracking-wider opacity-60 font-semibold">Posts Publiés</span>
                 </div>
                 
-                {/* DYNAMIC ACTION BUTTONS (With fixed widths to prevent shifting) */}
+                {/* DYNAMIC ACTION BUTTONS */}
                 {isOwnProfile ? (
                   <button onClick={openEditProfile} className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-all active:scale-95 border ${isDark ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' : 'bg-black/5 border-black/10 hover:bg-black/10 text-black'}`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
@@ -511,13 +515,13 @@ export default function Profile() {
               <div className="mb-5">
                 <h2 className="text-3xl font-bold font-syne flex items-center mb-1">
                   {displayFullName}
-                  {/* Render Badge! */}
                   {dbProfile?.is_verified && <VerifiedBadge />}
                 </h2>
                 <p className="opacity-60 text-sm font-medium">@{displayUsername}</p>
               </div>
               
               <div className="flex gap-3 flex-wrap">
+                
                 <span className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide ${isDark ? 'bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent)]/20' : 'bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent)]/20'}`}>🏷️ FSM Label</span>
                 {displayFiliere && displayFiliere !== 'Filière inconnue' && (
                   <span className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide ${isDark ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-blue-100 text-blue-700 border border-blue-200'}`}>🎓 {displayFiliere}</span>
@@ -599,6 +603,9 @@ export default function Profile() {
 
         {/* RIGHT COLUMN: Sidebar Widgets */}
         <aside className="w-full lg:w-80 flex-shrink-0 flex flex-col gap-6">
+
+          {/* THE NEW LEVEL WIDGET */}
+          <LevelBadge xp={dbProfile?.xp || 0} isOwnProfile={isOwnProfile} selectedBadgeId={dbProfile?.selected_badge} />
           
           <div className={`p-6 rounded-3xl border ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
             <div className="flex justify-between items-center mb-5">
