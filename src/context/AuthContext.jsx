@@ -5,10 +5,7 @@ const AuthContext = createContext({})
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
-  
-  // NEW: Global profile state
   const [profile, setProfile] = useState(null) 
-  
   const [loading, setLoading] = useState(true)
   const [banDetails, setBanDetails] = useState(null)
 
@@ -21,10 +18,10 @@ export const AuthProvider = ({ children }) => {
         return
       }
 
-      // UPDATED: Fetch the whole profile, not just ban details!
+      // 🚨 CRITICAL FIX: Added xp, selected_badge, filiere, and niveau to the select query!
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url, full_name, username, is_verified, role, banned_until, ban_reason')
+        .select('avatar_url, full_name, username, is_verified, role, banned_until, ban_reason, xp, selected_badge, filiere, niveau')
         .eq('id', sessionUser.id)
         .single()
 
@@ -38,7 +35,7 @@ export const AuthProvider = ({ children }) => {
         })
       } else {
         setUser(sessionUser)
-        setProfile(data) // Save the profile globally!
+        setProfile(data) 
         setBanDetails(null)
       }
       setLoading(false)
@@ -61,7 +58,6 @@ export const AuthProvider = ({ children }) => {
   }, [])
 
   return (
-    // Expose `profile` and `setProfile` so any component can read or update it instantly
     <AuthContext.Provider value={{ user, profile, setProfile, loading, banDetails, setBanDetails }}>
       {!loading && children}
     </AuthContext.Provider>

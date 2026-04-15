@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
-// NEW: Imported useAuth so we can update XP on comment creation
 import { useAuth } from '../context/AuthContext'
 
-export default function CommentSection({ postId, user, isDark }) {
-  // Destructured setProfile from AuthContext to award XP locally
+// NEW: Added tableName prop (defaults to 'comments' so it doesn't break the main Feed)
+export default function CommentSection({ postId, user, isDark, tableName = 'comments' }) {
   const { setProfile } = useAuth()
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -15,10 +14,11 @@ export default function CommentSection({ postId, user, isDark }) {
   useEffect(() => {
     fetchComments()
     const subscription = supabase
-      .channel(`comments_channel_${postId}`)
+      .channel(`${tableName}_channel_${postId}`)
       .on(
         'postgres_changes', 
-        { event: '*', schema: 'public', table: 'comments', filter: `post_id=eq.${postId}` }, 
+        // UPDATED to use tableName
+        { event: '*', schema: 'public', table: tableName, filter: `post_id=eq.${postId}` }, 
         () => {
           fetchComments()
         }
@@ -28,11 +28,11 @@ export default function CommentSection({ postId, user, isDark }) {
     return () => {
       supabase.removeChannel(subscription)
     }
-  }, [postId])
+  }, [postId, tableName])
 
   const fetchComments = async () => {
     const { data, error } = await supabase
-      .from('comments')
+      .from(tableName) // UPDATED
       .select(`*, profiles:author_id(full_name, avatar_url)`)
       .eq('post_id', postId)
       .order('created_at', { ascending: true })
@@ -46,7 +46,7 @@ export default function CommentSection({ postId, user, isDark }) {
     if (!text.trim()) return
     setIsSubmitting(true)
     
-    const { data, error } = await supabase.from('comments').insert([{
+    const { data, error } = await supabase.from(tableName).insert([{ // UPDATED
       post_id: postId,
       author_id: user.id,
       content: text,
@@ -54,28 +54,25 @@ export default function CommentSection({ postId, user, isDark }) {
     }]).select('*, profiles:author_id(full_name, avatar_url)').single()
 
     if (!error && data) {
-      // NEW: Award 5 XP for commenting
       await supabase.rpc('increment_xp', { user_id: user.id, amount: 5 })
       setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 5 }))
 
-      setComments([...comments, data]) // Optimistic UI update
+      setComments([...comments, data]) 
       setText('')
       setReplyTo(null)
     }
     setIsSubmitting(false)
   }
 
-  // --- Handle Comment Deletion ---
   const handleDeleteComment = async (commentId) => {
     if (!window.confirm("Supprimer ce commentaire ?")) return;
     
-    // Optimistic UI update
     setComments(currentComments => currentComments.filter(c => c.id !== commentId));
     
-    const { error } = await supabase.from('comments').delete().eq('id', commentId);
+    const { error } = await supabase.from(tableName).delete().eq('id', commentId); // UPDATED
     if (error) {
       alert("Erreur lors de la suppression.");
-      fetchComments(); // Revert if failed
+      fetchComments(); 
     }
   }
 
