@@ -66,7 +66,9 @@ export default function Freelance() {
               Sans Limites.
             </span>
           </h1>
-          
+          <p className={`text-sm md:text-base max-w-lg mx-auto font-medium leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+            Là où les amateurs lâchent, les pros prennent le contrôle
+            </p>
           <p className={`text-sm md:text-base max-w-lg mx-auto font-medium leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
             L'écosystème professionnel exclusif aux étudiants de la FSM. 
             Choisissez votre voie pour commencer.
