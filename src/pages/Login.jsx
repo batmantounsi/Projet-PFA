@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
+import TitleBar from '../components/TitleBar'
 
 export default function Login() {
   const [email,    setEmail]    = useState('')
@@ -37,6 +38,9 @@ export default function Login() {
     setError(null); setBanDetails(null);
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/feed`
+      }
     })
     if (authError) setError(authError.message)
   }
@@ -52,7 +56,6 @@ export default function Login() {
     setLoading(true); setError(null); setResetMessage(null);
     
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      // UPDATED: Redirects them straight to our new dedicated reset page
       redirectTo: `${window.location.origin}/reset-password`, 
     })
     
@@ -77,17 +80,22 @@ export default function Login() {
       position: 'relative', overflow: 'hidden', padding: '16px',
       transition: 'background 0.3s',
     }}>
+      {/* --- NOUVEAU: TITLE BAR EN ABSOLUTE --- */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', zIndex: 999 }}>
+        <TitleBar />
+      </div>
+
       <div className="uni-orb uni-orb-blue"   style={{ width: 600, height: 600, top: -200, left: -200 }} />
       <div className="uni-orb uni-orb-orange" style={{ width: 400, height: 400, bottom: -120, right: -80 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 280, height: 280, top: '40%', left: '58%' }} />
       <div className="uni-grid" />
 
-      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+      {/* J'ai décalé le bouton du thème un peu vers le bas (top: 40) pour ne pas chevaucher la TitleBar */}
+      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 40, right: 16, zIndex: 100 }}>
         {theme === 'dark' ? '☀️' : '🌙'}
       </button>
 
-      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 400, padding: '32px 32px 28px' }}>
-
+      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 400, padding: '32px 32px 28px', marginTop: '20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10, background: 'var(--accent)',

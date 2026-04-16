@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
+import TitleBar from '../components/TitleBar' // <-- NOUVEL IMPORT
 
 export default function Register() {
   const [username, setUsername] = useState('')
@@ -36,6 +37,9 @@ export default function Register() {
     setError(null)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/feed`
+      }
     })
     if (error) setError(error.message)
   }
@@ -47,16 +51,21 @@ export default function Register() {
       padding: '16px', position: 'relative', overflow: 'hidden',
       transition: 'background 0.3s',
     }}>
+      {/* --- NOUVEAU: TITLE BAR SUR L'ÉCRAN DE SUCCÈS --- */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', zIndex: 999 }}>
+        <TitleBar />
+      </div>
+
       <div className="uni-orb uni-orb-blue"   style={{ width: 600, height: 600, top: -200, left: -200 }} />
       <div className="uni-orb uni-orb-orange" style={{ width: 400, height: 400, bottom: -120, right: -80 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 280, height: 280, top: '40%', left: '58%' }} />
       <div className="uni-grid" />
       
-      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 40, right: 16, zIndex: 100 }}>
         {theme === 'dark' ? '☀️' : '🌙'}
       </button>
       
-      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 400, padding: '40px 32px', textAlign: 'center' }}>
+      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 400, padding: '40px 32px', textAlign: 'center', marginTop: '20px' }}>
         <h2 style={{ fontFamily: 'DM Sans, sans-serif', fontWeight: 700, fontSize: 28, letterSpacing: '-0.04em', color: 'var(--text)', marginBottom: 8 }}>
           Compte créé.
         </h2>
@@ -79,16 +88,21 @@ export default function Register() {
       padding: '16px', position: 'relative', overflow: 'hidden',
       transition: 'background 0.3s',
     }}>
+      {/* --- NOUVEAU: TITLE BAR SUR L'ÉCRAN DE FORMULAIRE --- */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', zIndex: 999 }}>
+        <TitleBar />
+      </div>
+
       <div className="uni-orb uni-orb-blue"   style={{ width: 600, height: 600, top: -200, left: -200 }} />
       <div className="uni-orb uni-orb-orange" style={{ width: 400, height: 400, bottom: -120, right: -80 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 280, height: 280, top: '40%', left: '58%' }} />
       <div className="uni-grid" />
 
-      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 40, right: 16, zIndex: 100 }}>
         {theme === 'dark' ? '☀️' : '🌙'}
       </button>
 
-      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 420, padding: '32px 32px 28px' }}>
+      <div className="uni-card uni-card-anim" style={{ width: '100%', maxWidth: 420, padding: '32px 32px 28px', marginTop: '20px' }}>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
           <div style={{

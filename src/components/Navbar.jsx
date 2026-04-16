@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
+import TitleBar from './TitleBar'
 
 const timeAgo = (dateString) => {
   const date = new Date(dateString);
@@ -123,6 +124,7 @@ export default function Navbar() {
   return (
     <nav className={`sticky top-0 z-50 backdrop-blur-md border-b transition-colors duration-200 ${isDark ? 'border-gray-800 bg-[#07090F]/80' : 'border-gray-200 bg-white/80'}`}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center gap-4">
+        <TitleBar />
         
         {/* LEFT: Logo & Nav Links */}
         <div className="flex items-center gap-6 flex-1">

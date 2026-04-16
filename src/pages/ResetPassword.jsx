@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
+import TitleBar from '../components/TitleBar' // <-- IMPORTED HERE
 
 export default function ResetPassword() {
   const [password, setPassword] = useState('')
@@ -13,8 +14,6 @@ export default function ResetPassword() {
   const navigate = useNavigate()
   const { theme, toggle } = useTheme()
 
-  // When the user clicks the email link, Supabase auto-logs them in.
-  // We just need to capture their new password and update their profile.
   const handleUpdatePassword = async (e) => {
     e.preventDefault()
     setError(null)
@@ -29,15 +28,10 @@ export default function ResetPassword() {
     }
 
     setLoading(true)
-    
-    // Updates the password for the currently authenticated user
     const { error: updateError } = await supabase.auth.updateUser({ password })
     
-    if (updateError) {
-      setError("Erreur lors de la mise à jour: " + updateError.message)
-    } else {
-      setSuccess(true)
-    }
+    if (updateError) setError("Erreur lors de la mise à jour: " + updateError.message)
+    else setSuccess(true)
     
     setLoading(false)
   }
@@ -49,13 +43,20 @@ export default function ResetPassword() {
       position: 'relative', overflow: 'hidden', padding: '16px',
       transition: 'background 0.3s',
     }}>
+      
+      {/* 🚨 THE TITLE BAR */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', zIndex: 999 }}>
+        <TitleBar />
+      </div>
+
       {/* Background Orbs */}
       <div className="uni-orb uni-orb-blue"   style={{ width: 600, height: 600, top: -200, left: -200 }} />
       <div className="uni-orb uni-orb-orange" style={{ width: 400, height: 400, bottom: -120, right: -80 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 280, height: 280, top: '40%', left: '58%' }} />
       <div className="uni-grid" />
 
-      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 16, right: 16, zIndex: 100 }}>
+      {/* Moved down slightly to accommodate TitleBar */}
+      <button className="uni-theme-btn" onClick={toggle} title="Changer le thème" style={{ position: 'fixed', top: 40, right: 16, zIndex: 100 }}>
         {theme === 'dark' ? '☀️' : '🌙'}
       </button>
 
@@ -72,6 +73,7 @@ export default function ResetPassword() {
           </span>
         </div>
 
+        {/* FIXED: Cleaned up the JSX syntax in the success block */}
         {success ? (
           <div className="animate-smooth-appear" style={{ textAlign: 'center' }}>
             <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>

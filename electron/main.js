@@ -1,8 +1,7 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Fix for ES Modules (__dirname doesn't exist by default in ESM)
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -15,23 +14,33 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: "UniPlatform",
-    // icon: path.join(__dirname, '../public/favicon.svg'), // Uncomment later if you convert SVG to ICO/PNG
+    frame: false, // 🚨 LA MAGIE OPÈRE ICI : Cache la barre Windows par défaut !
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true, // Obligatoire pour la sécurité
+      preload: path.join(__dirname, 'preload.cjs') // Charge notre pont
     },
   });
 
-  // Hide the default Windows menu bar (File, Edit, View, etc.) for a clean SaaS look
+  // --- Écouteurs d'événements venant de React ---
+  ipcMain.on('window-minimize', () => mainWindow.minimize());
+  ipcMain.on('window-maximize', () => {
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+  });
+  ipcMain.on('window-close', () => mainWindow.close());
+  // ----------------------------------------------
+
   mainWindow.setMenuBarVisibility(false);
 
   const isDev = !app.isPackaged;
 
   if (isDev) {
-    // In dev, load the Vite local server
     mainWindow.loadURL('http://localhost:5173');
   } else {
-    // In production, load the built React HTML file
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 }
