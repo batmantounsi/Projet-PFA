@@ -7,18 +7,15 @@ import Navbar from '../components/Navbar'
 import Cropper from 'react-easy-crop'
 import LevelBadge from '../components/LevelBadge'
 
-// Premium Verification Badge SVG
-const VerifiedBadge = ({ className = "w-6 h-6 inline-block ml-1.5 mb-1 text-[var(--accent)]" }) => (
-  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
-    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-  </svg>
-)
-//--------------------------------
+// Nouveaux composants !
+import ProPostCard from '../components/ProPostCard'
+import PostCard from '../components/PostCard'
 
-const FILIERES = [
-  'Licence Informatique', 'Licence Mathématiques', 'Licence Physique', 'Licence Chimie',
-  'Licence Sciences de la Vie', 'Master Informatique', 'Master Mathématiques', 'Autre'
-]
+const VerifiedBadge = ({ className = "w-6 h-6 inline-block ml-1.5 mb-1 text-[var(--accent)]" }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+)
+
+const FILIERES = ['Licence Informatique', 'Licence Mathématiques', 'Licence Physique', 'Licence Chimie', 'Licence Sciences de la Vie', 'Master Informatique', 'Master Mathématiques', 'Autre']
 const NIVEAUX = ['L1', 'L2', 'L3', 'M1', 'M2']
 
 const timeAgo = (dateString) => {
@@ -27,40 +24,16 @@ const timeAgo = (dateString) => {
   const minutes = Math.round(seconds / 60);
   const hours = Math.round(minutes / 60);
   const days = Math.round(hours / 24);
-
   if (seconds < 60) return "À l'instant";
-  if (minutes < 60) return `Il y a ${minutes} min`;
-  if (hours < 24) return `Il y a ${hours}h`;
+  if (minutes < 60) return `${minutes} min`;
+  if (hours < 24) return `${hours} h`;
   if (days === 1) return "Hier";
   return date.toLocaleDateString('fr-FR');
 }
 
-const createImage = (url) =>
-  new Promise((resolve, reject) => {
-    const image = new Image()
-    image.addEventListener('load', () => resolve(image))
-    image.addEventListener('error', (error) => reject(error))
-    image.setAttribute('crossOrigin', 'anonymous') 
-    image.src = url
-  })
-
-async function getCroppedImg(imageSrc, pixelCrop) {
-  const image = await createImage(imageSrc)
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  canvas.width = pixelCrop.width; canvas.height = pixelCrop.height
-  ctx.drawImage(image, pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height, 0, 0, pixelCrop.width, pixelCrop.height)
-  return new Promise((resolve) => { canvas.toBlob((file) => resolve(file), 'image/jpeg') })
-}
-
-function readFile(file) {
-  return new Promise((resolve) => {
-    const reader = new FileReader()
-    reader.addEventListener('load', () => resolve(reader.result), false)
-    reader.readAsDataURL(file)
-  })
-}
+const createImage = (url) => new Promise((resolve, reject) => { const image = new Image(); image.addEventListener('load', () => resolve(image)); image.addEventListener('error', (error) => reject(error)); image.setAttribute('crossOrigin', 'anonymous'); image.src = url })
+async function getCroppedImg(imageSrc, pixelCrop) { const image = await createImage(imageSrc); const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); if (!ctx) return null; canvas.width = pixelCrop.width; canvas.height = pixelCrop.height; ctx.drawImage(image, pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height, 0, 0, pixelCrop.width, pixelCrop.height); return new Promise((resolve) => { canvas.toBlob((file) => resolve(file), 'image/jpeg') }) }
+function readFile(file) { return new Promise((resolve) => { const reader = new FileReader(); reader.addEventListener('load', () => resolve(reader.result), false); reader.readAsDataURL(file) }) }
 
 export default function Profile() {
   const { user } = useAuth()
@@ -75,7 +48,6 @@ export default function Profile() {
   const [loadingProfile, setLoadingProfile] = useState(true)
 
   const [dbProfile, setDbProfile] = useState(null)
-  const [postCount, setPostCount] = useState(0)
   const [avatarUrl, setAvatarUrl] = useState(null)
   const [coverUrl, setCoverUrl] = useState(null)
   
@@ -93,11 +65,14 @@ export default function Profile() {
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [profileError, setProfileError] = useState('')
 
-  const [activeTab, setActiveTab] = useState('posts')
+  // Feeds State
+  const [activeTab, setActiveTab] = useState('posts') 
+  const [proPosts, setProPosts] = useState([])
   const [userPosts, setUserPosts] = useState([])
   const [userComments, setUserComments] = useState([])
   const [loadingActivity, setLoadingActivity] = useState(true)
 
+  // Friend System States
   const [friendsTab, setFriendsTab] = useState('all') 
   const [profileFriends, setProfileFriends] = useState([])
   const [currentUserFriendIds, setCurrentUserFriendIds] = useState([])
@@ -111,20 +86,13 @@ export default function Profile() {
     if (!user) return;
 
     const fetchProfileData = async () => {
-      setLoadingProfile(true); 
-      setLoadingActivity(true);
-      setUserNotFound(false);
+      setLoadingProfile(true); setLoadingActivity(true); setUserNotFound(false);
 
       let targetUserId = user.id;
 
       if (urlUsername) {
-        const { data: targetProfile, error } = await supabase
-          .from('profiles')
-          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge')
-          .eq('username', urlUsername).single();
-        if (error || !targetProfile) {
-          setUserNotFound(true); setLoadingProfile(false); setLoadingActivity(false); return;
-        }
+        const { data: targetProfile, error } = await supabase.from('profiles').select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge').eq('username', urlUsername).single();
+        if (error || !targetProfile) { setUserNotFound(true); setLoadingProfile(false); setLoadingActivity(false); return; }
         targetUserId = targetProfile.id;
         setIsOwnProfile(targetUserId === user.id);
         setDbProfile(targetProfile);
@@ -132,27 +100,45 @@ export default function Profile() {
         setCoverUrl(targetProfile.cover_url);
       } else {
         setIsOwnProfile(true);
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge')
-          .eq('id', user.id).single();
-        if (profileData) {
-          setDbProfile(profileData);
-          setAvatarUrl(profileData.avatar_url);
-          setCoverUrl(profileData.cover_url);
-        }
+        const { data: profileData } = await supabase.from('profiles').select('id, avatar_url, cover_url, full_name, username, filiere, niveau, is_verified, xp, selected_badge').eq('id', user.id).single();
+        if (profileData) { setDbProfile(profileData); setAvatarUrl(profileData.avatar_url); setCoverUrl(profileData.cover_url); }
       }
 
       await fetchFriendData(targetUserId);
-
-      const { count } = await supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', targetUserId)
-      if (count !== null) setPostCount(count);
-
       setLoadingProfile(false); 
 
-      const { data: postsData } = await supabase.from('posts').select('*, votes(vote_type)').eq('author_id', targetUserId).order('created_at', { ascending: false });
-      if (postsData) setUserPosts(postsData);
+      // 1. Fetch PRO POSTS
+      const { data: proPostsData } = await supabase.from('pro_posts').select('*, profiles!author_id(full_name, username, avatar_url, is_verified, filiere, niveau, selected_badge), pro_votes(user_id, vote_type), pro_comments(id)').or(`author_id.eq.${targetUserId},reposted_by.cs.{${targetUserId}}`).order('created_at', { ascending: false });
+      if (proPostsData) {
+        const enhancedProData = proPostsData.map(post => ({
+          ...post,
+          reposted_by: post.reposted_by || [],
+          repostCount: (post.reposted_by || []).length,
+          isReposted: (post.reposted_by || []).includes(user?.id),
+          isRepostedByTarget: targetUserId !== post.author_id && (post.reposted_by || []).includes(targetUserId)
+        }));
+        setProPosts(enhancedProData);
+      }
 
+      // 2. Fetch standard Campus posts
+      const { data: postsData } = await supabase
+        .from('posts')
+        .select('*, profiles!author_id(full_name, username, avatar_url, is_verified, filiere, niveau, selected_badge), votes(user_id, vote_type), comments(id)')
+        .or(`author_id.eq.${targetUserId},reposted_by.cs.{${targetUserId}}`) // <-- Modification ici !
+        .order('created_at', { ascending: false });
+
+      if (postsData) {
+        const enhancedData = postsData.map(post => ({
+          ...post,
+          reposted_by: post.reposted_by || [],
+          repostCount: (post.reposted_by || []).length,
+          isReposted: (post.reposted_by || []).includes(user?.id),
+          isRepostedByTarget: targetUserId !== post.author_id && (post.reposted_by || []).includes(targetUserId)
+        }));
+        setUserPosts(enhancedData);
+      }
+
+      // 3. Fetch Comments
       const { data: commentsData } = await supabase.from('comments').select('*, posts(title)').eq('author_id', targetUserId).order('created_at', { ascending: false });
       if (commentsData) setUserComments(commentsData);
 
@@ -161,96 +147,127 @@ export default function Profile() {
     
     fetchProfileData()
 
-    const sub = supabase.channel('friendships_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
-        if (dbProfile) fetchFriendData(dbProfile.id);
-      }).subscribe();
+    const sub = supabase.channel(`profile_${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => { if (dbProfile) fetchFriendData(dbProfile.id); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_posts' }, fetchProfileData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_votes' }, fetchProfileData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, fetchProfileData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'votes' }, fetchProfileData)
+      .subscribe();
 
     return () => supabase.removeChannel(sub);
   }, [user, urlUsername, dbProfile?.id])
 
   const fetchFriendData = async (targetUserId) => {
-    const { data: targetFriendsData } = await supabase
-      .from('friendships')
-      .select(`id, status, requester_id, receiver_id, requester:profiles!requester_id(id, full_name, username, avatar_url, is_verified), receiver:profiles!receiver_id(id, full_name, username, avatar_url, is_verified)`)
-      .or(`requester_id.eq.${targetUserId},receiver_id.eq.${targetUserId}`)
-      .eq('status', 'accepted');
-
-    if (targetFriendsData) {
-      const formattedFriends = targetFriendsData.map(f => f.requester_id === targetUserId ? f.receiver : f.requester);
-      setProfileFriends(formattedFriends);
-    }
+    const { data: targetFriendsData } = await supabase.from('friendships').select(`id, status, requester_id, receiver_id, requester:profiles!requester_id(id, full_name, username, avatar_url, is_verified), receiver:profiles!receiver_id(id, full_name, username, avatar_url, is_verified)`).or(`requester_id.eq.${targetUserId},receiver_id.eq.${targetUserId}`).eq('status', 'accepted');
+    if (targetFriendsData) setProfileFriends(targetFriendsData.map(f => f.requester_id === targetUserId ? f.receiver : f.requester));
 
     if (user.id !== targetUserId) {
-      const { data: myFriendsData } = await supabase
-        .from('friendships')
-        .select('requester_id, receiver_id')
-        .or(`requester_id.eq.${user.id},receiver_id.eq.${user.id}`)
-        .eq('status', 'accepted');
-      
-      if (myFriendsData) {
-        const myIds = myFriendsData.map(f => f.requester_id === user.id ? f.receiver_id : f.requester_id);
-        setCurrentUserFriendIds(myIds);
-      }
+      const { data: myFriendsData } = await supabase.from('friendships').select('requester_id, receiver_id').or(`requester_id.eq.${user.id},receiver_id.eq.${user.id}`).eq('status', 'accepted');
+      if (myFriendsData) setCurrentUserFriendIds(myFriendsData.map(f => f.requester_id === user.id ? f.receiver_id : f.requester_id));
 
-      const { data: relData } = await supabase
-        .from('friendships')
-        .select('*')
-        .or(`and(requester_id.eq.${user.id},receiver_id.eq.${targetUserId}),and(requester_id.eq.${targetUserId},receiver_id.eq.${user.id})`)
-        .single();
-
+      const { data: relData } = await supabase.from('friendships').select('*').or(`and(requester_id.eq.${user.id},receiver_id.eq.${targetUserId}),and(requester_id.eq.${targetUserId},receiver_id.eq.${user.id})`).single();
       if (relData) {
         setFriendshipId(relData.id);
-        if (relData.status === 'accepted') {
-          setFriendshipStatus('friends');
-        } else if (relData.requester_id === user.id) {
-          setFriendshipStatus('pending_sent');
-        } else {
-          setFriendshipStatus('pending_received');
-        }
-      } else {
-        setFriendshipStatus(null);
-        setFriendshipId(null);
-      }
+        if (relData.status === 'accepted') setFriendshipStatus('friends');
+        else if (relData.requester_id === user.id) setFriendshipStatus('pending_sent');
+        else setFriendshipStatus('pending_received');
+      } else { setFriendshipStatus(null); setFriendshipId(null); }
     }
   }
 
   const handleFriendAction = async (action) => {
     setIsFriendActionLoading(true);
     try {
-      if (action === 'add') {
-        await supabase.from('friendships').insert([{ requester_id: user.id, receiver_id: dbProfile.id }]);
-      } else if (action === 'accept') {
-        await supabase.from('friendships').update({ status: 'accepted' }).eq('id', friendshipId);
-      } else if (action === 'cancel' || action === 'reject' || action === 'unfriend') {
-        await supabase.from('friendships').delete().eq('id', friendshipId);
-      }
+      if (action === 'add') await supabase.from('friendships').insert([{ requester_id: user.id, receiver_id: dbProfile.id }]);
+      else if (action === 'accept') await supabase.from('friendships').update({ status: 'accepted' }).eq('id', friendshipId);
+      else if (action === 'cancel' || action === 'reject' || action === 'unfriend') await supabase.from('friendships').delete().eq('id', friendshipId);
       await fetchFriendData(dbProfile.id);
-    } catch (error) {
-      console.error("Error with friend action:", error);
-    }
+    } catch (error) { console.error(error); }
     setIsFriendActionLoading(false);
   }
 
+  // --- INTERACTIVITY ACTIONS (Passed as Props) ---
+  const handleVotePro = async (postId, currentVote, voteValue) => {
+    setProPosts(currentPosts => currentPosts.map(post => {
+      if (post.id !== postId) return post;
+      let newVotes = [...(post.pro_votes || [])];
+      const existingVoteIndex = newVotes.findIndex(v => v.user_id === user.id);
+      if (currentVote === voteValue) { if (existingVoteIndex > -1) newVotes.splice(existingVoteIndex, 1); } 
+      else if (currentVote !== 0) { if (existingVoteIndex > -1) newVotes[existingVoteIndex].vote_type = voteValue; } 
+      else { newVotes.push({ user_id: user.id, vote_type: voteValue }); }
+      return { ...post, pro_votes: newVotes };
+    }));
+    if (currentVote === voteValue) await supabase.from('pro_votes').delete().match({ post_id: postId, user_id: user.id });
+    else if (currentVote !== 0) await supabase.from('pro_votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
+    else await supabase.from('pro_votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
+  }
+
+  const handleRepostToggle = async (postId) => {
+    const post = proPosts.find(p => p.id === postId)
+    if (!post) return
+    const currentReposters = post.reposted_by || []
+    const isCurrentlyReposted = currentReposters.includes(user.id)
+    let newReposters = isCurrentlyReposted ? currentReposters.filter(id => id !== user.id) : [...currentReposters, user.id]
+    setProPosts(currentPosts => currentPosts.map(p => { if (p.id === postId) return { ...p, reposted_by: newReposters, isReposted: !isCurrentlyReposted, repostCount: newReposters.length }; return p; }));
+    await supabase.rpc('toggle_repost', { p_post_id: postId, p_user_id: user.id });
+  }
+  const handleRepostStandard = async (postId) => {
+    const post = userPosts.find(p => p.id === postId)
+    if (!post) return
+    const currentReposters = post.reposted_by || []
+    const isCurrentlyReposted = currentReposters.includes(user.id)
+    let newReposters = isCurrentlyReposted ? currentReposters.filter(id => id !== user.id) : [...currentReposters, user.id]
+
+    setUserPosts(currentPosts => currentPosts.map(p => {
+      if (p.id === postId) return { ...p, reposted_by: newReposters, isReposted: !isCurrentlyReposted, repostCount: newReposters.length };
+      return p;
+    }));
+
+    await supabase.rpc('toggle_standard_repost', { p_post_id: postId, p_user_id: user.id });
+  }
+
+  const handleDeleteProPost = async (postId) => {
+    if (!window.confirm("Es-tu sûr de vouloir supprimer ce post ?")) return;
+    setProPosts(current => current.filter(p => p.id !== postId));
+    await supabase.from('pro_posts').delete().eq('id', postId);
+  }
+
+  const handleVoteStandard = async (postId, currentVote, voteValue) => {
+    setUserPosts(currentPosts => currentPosts.map(post => {
+      if (post.id !== postId) return post;
+      let newVotes = [...(post.votes || [])];
+      const existingVoteIndex = newVotes.findIndex(v => v.user_id === user.id);
+      if (currentVote === voteValue) { if (existingVoteIndex > -1) newVotes.splice(existingVoteIndex, 1); } 
+      else if (currentVote !== 0) { if (existingVoteIndex > -1) newVotes[existingVoteIndex].vote_type = voteValue; } 
+      else { newVotes.push({ user_id: user.id, vote_type: voteValue }); }
+      return { ...post, votes: newVotes };
+    }));
+    if (currentVote === voteValue) await supabase.from('votes').delete().match({ post_id: postId, user_id: user.id });
+    else if (currentVote !== 0) await supabase.from('votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
+    else await supabase.from('votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
+  }
+
+  const handleDeleteStandardPost = async (postId) => {
+    if (!window.confirm("Es-tu sûr de vouloir supprimer ce post ?")) return;
+    setUserPosts(current => current.filter(p => p.id !== postId));
+    await supabase.from('posts').delete().eq('id', postId);
+  }
+
+  // --- PROFILE EDITING ACTIONS ---
   const handleSaveProfile = async (e) => {
     e.preventDefault()
     setIsSavingProfile(true)
     setProfileError('')
     const formattedUsername = editForm.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
     try {
-      const { error: dbError } = await supabase.from('profiles').update({
-        full_name: editForm.full_name, username: formattedUsername, filiere: editForm.filiere || null, niveau: editForm.niveau || null
-      }).eq('id', user.id)
+      const { error: dbError } = await supabase.from('profiles').update({ full_name: editForm.full_name, username: formattedUsername, filiere: editForm.filiere || null, niveau: editForm.niveau || null }).eq('id', user.id)
       if (dbError) throw dbError
       await supabase.auth.updateUser({ data: { full_name: editForm.full_name } })
       setDbProfile(prev => ({ ...prev, full_name: editForm.full_name, username: formattedUsername, filiere: editForm.filiere, niveau: editForm.niveau }))
       setIsEditProfileOpen(false)
       if (formattedUsername !== dbProfile?.username && urlUsername) navigate(`/profile/@${formattedUsername}`, { replace: true }) 
-    } catch (error) {
-      setProfileError(error.message)
-    } finally {
-      setIsSavingProfile(false)
-    }
+    } catch (error) { setProfileError(error.message) } finally { setIsSavingProfile(false) }
   }
 
   const openModal = (target) => { if (!isOwnProfile) return; setUploadTarget(target); setIsUploadModalOpen(true); }
@@ -285,7 +302,7 @@ export default function Profile() {
   const openEditProfile = () => { setEditForm({ full_name: displayFullName, username: displayUsername, filiere: displayFiliere !== 'Filière inconnue' ? displayFiliere : '', niveau: displayNiveau !== 'Niveau inconnu' ? displayNiveau : '' }); setIsEditProfileOpen(true) }
 
   if (userNotFound) return (
-    <div className={`min-h-screen transition-colors duration-200 flex flex-col items-center justify-center ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
+    <div className={`min-h-screen flex flex-col items-center justify-center ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
       <Navbar />
       <div className="flex-1 flex flex-col items-center justify-center animate-smooth-appear">
         <div className="text-6xl mb-4">👻</div>
@@ -296,29 +313,9 @@ export default function Profile() {
   )
 
   if (loadingProfile) return (
-    <div className={`min-h-screen transition-colors duration-200 relative ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
+    <div className={`min-h-screen ${isDark ? 'bg-[#07090F]' : 'bg-[#FAFAFA]'}`}>
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full flex flex-col lg:flex-row gap-8">
-        <div className="flex-1 animate-pulse">
-          <div className={`w-full h-48 sm:h-64 rounded-3xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-          <div className="px-4 sm:px-8 relative -mt-16 sm:-mt-20 flex justify-between items-end mb-6">
-            <div className={`w-32 h-32 sm:w-40 sm:h-40 rounded-full border-8 ${isDark ? 'border-[#07090F] bg-gray-700/50' : 'border-[#FAFAFA] bg-gray-300/50'}`}></div>
-            
-            <div className="hidden sm:flex gap-6 mb-4">
-              <div className={`h-12 w-20 rounded-xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-              <div className={`h-12 w-20 rounded-xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-            </div>
-          </div>
-          <div className="px-4 sm:px-8">
-            <div className={`h-8 w-48 rounded-lg mb-3 ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-            <div className={`h-4 w-32 rounded-md mb-8 ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-          </div>
-        </div>
-        <aside className="w-full lg:w-80 flex-shrink-0 animate-pulse flex flex-col gap-6">
-           <div className={`w-full h-28 rounded-3xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-           <div className={`w-full h-64 rounded-3xl ${isDark ? 'bg-gray-800/40' : 'bg-gray-200/60'}`}></div>
-        </aside>
-      </main>
+      <div className="flex justify-center items-center h-[50vh]"><div className="w-10 h-10 border-4 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div></div>
     </div>
   )
 
@@ -337,19 +334,24 @@ export default function Profile() {
   const activeFriendsList = friendsTab === 'all' ? profileFriends : mutualFriendsList;
 
   const PostSkeleton = () => (
-    <div className={`relative overflow-hidden p-5 rounded-2xl border ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
+    <div className={`relative overflow-hidden p-5 rounded-[1.5rem] border ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
       <div className={`absolute inset-0 z-10 animate-shimmer ${isDark ? 'bg-gradient-to-r from-transparent via-white/[0.03] to-transparent' : 'bg-gradient-to-r from-transparent via-black/[0.03] to-transparent'}`}></div>
-      <div className="flex justify-between items-start mb-4 relative z-0"><div className={`h-4 w-48 rounded-md ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div></div>
-      <div className={`h-3 w-full rounded-md mb-2 relative z-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
-      <div className={`h-3 w-3/4 rounded-md mb-4 relative z-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
+      <div className="flex items-center gap-4 mb-4 relative z-0">
+        <div className={`w-12 h-12 rounded-full flex-shrink-0 ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
+        <div className="flex flex-col gap-2 w-full">
+          <div className={`h-3 w-1/3 rounded-full ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
+          <div className={`h-2 w-1/4 rounded-full ${isDark ? 'bg-gray-800/50' : 'bg-gray-200/50'}`}></div>
+        </div>
+      </div>
+      <div className={`h-12 w-full rounded-xl relative z-0 ${isDark ? 'bg-gray-800/30' : 'bg-gray-100/50'}`}></div>
     </div>
-  );
+  )
 
   return (
     <div className={`min-h-screen transition-colors duration-200 relative ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
       <Navbar />
 
-      {/* --- MODALS (Edit Profile & Image Upload) --- */}
+      {/* --- MODALS --- */}
       {isEditProfileOpen && isOwnProfile && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 animate-backdrop-fade">
           <div className={`w-full max-w-md p-6 sm:p-8 rounded-3xl shadow-2xl transform transition-all animate-modal-pop ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-200'}`}>
@@ -420,6 +422,7 @@ export default function Profile() {
         {/* LEFT COLUMN: Profile & Activity */}
         <div className="flex-1 min-w-0 flex flex-col">
           
+          {/* PROFILE HEADER / BANNER */}
           <div className={`relative ${isOwnProfile ? 'group cursor-pointer' : ''}`} onClick={() => openModal('cover')}>
             <div className="w-full h-48 sm:h-64 rounded-3xl overflow-hidden relative shadow-lg">
               {coverUrl ? (
@@ -441,8 +444,8 @@ export default function Profile() {
           <div className="px-4 sm:px-8 relative mb-10">
             <div className="relative -mt-16 sm:-mt-20 flex justify-between items-end">
               
+              {/* THE AVATAR */}
               <div className="relative z-10">
-                {/* The Avatar */}
                 <div className={`${isOwnProfile ? 'group cursor-pointer' : ''}`} onClick={() => openModal('avatar')}>
                   <div className={`w-32 h-32 sm:w-40 sm:h-40 rounded-full border-8 flex items-center justify-center text-5xl font-bold shadow-xl overflow-hidden relative transition-transform duration-200 ${isOwnProfile ? 'hover:scale-[1.02]' : ''} ${isDark ? 'border-[#07090F] bg-[var(--surface2)] text-white' : 'border-[#FAFAFA] bg-white text-gray-800'}`}>
                     {avatarUrl ? (
@@ -458,20 +461,13 @@ export default function Profile() {
                     )}
                   </div>
                 </div>
-                
               </div>
               
-              {/* --- FIXED STATS & BUTTONS LAYOUT --- */}
+              {/* FIXED STATS & BUTTONS LAYOUT */}
               <div className="flex gap-6 sm:gap-8 mb-4 items-center">
-                
                 <div className="text-center hidden sm:block">
                   <span className="block text-3xl font-bold font-syne text-[var(--accent)]">{profileFriends.length}</span>
                   <span className="text-xs uppercase tracking-wider opacity-60 font-semibold">Amis</span>
-                </div>
-
-                <div className="text-center hidden sm:block">
-                  <span className="block text-3xl font-bold font-syne text-[var(--accent)]">{postCount}</span>
-                  <span className="text-xs uppercase tracking-wider opacity-60 font-semibold">Posts Publiés</span>
                 </div>
                 
                 {/* DYNAMIC ACTION BUTTONS */}
@@ -521,7 +517,6 @@ export default function Profile() {
               </div>
               
               <div className="flex gap-3 flex-wrap">
-                
                 <span className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide ${isDark ? 'bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent)]/20' : 'bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent)]/20'}`}>🏷️ FSM Label</span>
                 {displayFiliere && displayFiliere !== 'Filière inconnue' && (
                   <span className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide ${isDark ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-blue-100 text-blue-700 border border-blue-200'}`}>🎓 {displayFiliere}</span>
@@ -537,56 +532,76 @@ export default function Profile() {
 
           {/* Activity Feeds */}
           <div className="mb-12">
-            <div className="flex items-center gap-6 border-b mb-6 border-gray-200 dark:border-gray-800">
-              <button onClick={() => setActiveTab('posts')} className={`pb-3 text-lg font-bold transition-all ${activeTab === 'posts' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'opacity-50 hover:opacity-100'}`}>
-                {isOwnProfile ? 'Mes Posts' : 'Posts'} ({userPosts.length})
+            
+            {/* --- TAB HEADERS --- */}
+            <div className="flex items-center gap-6 border-b mb-6 border-gray-200 dark:border-gray-800 overflow-x-auto hide-scrollbar">
+              <button onClick={() => setActiveTab('posts')} className={`pb-3 text-lg font-bold transition-all whitespace-nowrap ${activeTab === 'posts' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'opacity-50 hover:opacity-100'}`}>
+                Social ({userPosts.length})
               </button>
-              <button onClick={() => setActiveTab('comments')} className={`pb-3 text-lg font-bold transition-all ${activeTab === 'comments' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'opacity-50 hover:opacity-100'}`}>
-                {isOwnProfile ? 'Mes Commentaires' : 'Commentaires'} ({userComments.length})
+              <button onClick={() => setActiveTab('pro_posts')} className={`pb-3 text-lg font-bold transition-all whitespace-nowrap ${activeTab === 'pro_posts' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'opacity-50 hover:opacity-100'}`}>
+                Network ({proPosts.length})
+              </button>
+              <button onClick={() => setActiveTab('comments')} className={`pb-3 text-lg font-bold transition-all whitespace-nowrap ${activeTab === 'comments' ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'opacity-50 hover:opacity-100'}`}>
+                Commentaires ({userComments.length})
               </button>
             </div>
 
             {loadingActivity ? (
               <div className="flex flex-col gap-4">
-                {activeTab === 'posts' ? (
-                  <><PostSkeleton /><PostSkeleton /></>
-                ) : (
-                  <><CommentSkeleton /><CommentSkeleton /></>
-                )}
+                <PostSkeleton /><PostSkeleton />
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-6">
+                
+                {/* --- TAB: SOCIAL (STANDARD CAMPUS POSTS) --- */}
                 {activeTab === 'posts' && (
                   userPosts.length === 0 ? (
-                    <div className="text-center py-10 opacity-40 font-medium">{isOwnProfile ? "Tu n'as encore rien publié." : "Aucun post publié."}</div>
+                    <div className="text-center py-10 opacity-40 font-medium">Aucune publication sur le campus social.</div>
                   ) : (
-                    userPosts.map(post => {
-                      const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
-                      return (
-                        <div key={post.id} className={`p-5 rounded-2xl border transition-all ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-white border-gray-100'}`}>
-                          <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-bold text-lg leading-tight">{post.title}</h3>
-                            <span className="text-xs opacity-50 whitespace-nowrap ml-4">{timeAgo(post.created_at)}</span>
-                          </div>
-                          {post.content && <p className="text-sm opacity-70 line-clamp-2 mb-3">{post.content}</p>}
-                          <div className="flex items-center gap-4 text-xs font-bold opacity-60">
-                            <span className={score > 0 ? 'text-emerald-500 opacity-100' : score < 0 ? 'text-red-500 opacity-100' : ''}>
-                              {score} Vote{Math.abs(score) !== 1 ? 's' : ''}
-                            </span>
-                            {post.file_url && <span>📎 Pièce jointe</span>}
-                          </div>
-                        </div>
-                      )
-                    })
+                    userPosts.map(post => (
+                      <PostCard 
+                        key={post.id}
+                        post={post}
+                        user={user}
+                        isDark={isDark}
+                        onVote={handleVoteStandard}
+                        onRepost={handleRepostStandard}
+                        onDelete={handleDeleteStandardPost}
+                        isRepostContext={post.isRepostedByTarget}
+                        reposterName={dbProfile?.full_name} 
+                      />
+                    ))
                   )
                 )}
 
+                {/* --- TAB: NETWORK (PRO POSTS) --- */}
+                {activeTab === 'pro_posts' && (
+                  proPosts.length === 0 ? (
+                    <div className="text-center py-10 opacity-40 font-medium">Aucune publication sur le réseau pro.</div>
+                  ) : (
+                    proPosts.map(post => (
+                      <ProPostCard 
+                        key={`${post.id}-${post.isRepostedByTarget ? 'repost' : 'orig'}`}
+                        post={post}
+                        user={user}
+                        isDark={isDark}
+                        onVote={handleVotePro}
+                        onRepost={handleRepostToggle}
+                        onDelete={handleDeleteProPost}
+                        isRepostContext={post.isRepostedByTarget}
+                        reposterName={dbProfile?.full_name}
+                      />
+                    ))
+                  )
+                )}
+
+                {/* --- TAB: COMMENTAIRES --- */}
                 {activeTab === 'comments' && (
                   userComments.length === 0 ? (
-                    <div className="text-center py-10 opacity-40 font-medium">{isOwnProfile ? "Tu n'as encore rien commenté." : "Aucun commentaire."}</div>
+                    <div className="text-center py-10 opacity-40 font-medium">Aucun commentaire.</div>
                   ) : (
                     userComments.map(comment => (
-                       <div key={comment.id} className={`p-5 rounded-2xl border transition-all ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-white border-gray-100'}`}>
+                       <div key={comment.id} className={`p-5 rounded-[1.5rem] border transition-all ${isDark ? 'bg-[#11131A] border-gray-800' : 'bg-white border-gray-100 shadow-sm'}`}>
                           <p className="text-sm opacity-60 mb-2">
                             A commenté sur : <span className="font-bold opacity-100">"{comment.posts?.title || 'Post supprimé'}"</span>
                           </p>
@@ -603,28 +618,19 @@ export default function Profile() {
 
         {/* RIGHT COLUMN: Sidebar Widgets */}
         <aside className="w-full lg:w-80 flex-shrink-0 flex flex-col gap-6">
-
-          {/* THE NEW LEVEL WIDGET */}
           <LevelBadge xp={dbProfile?.xp || 0} isOwnProfile={isOwnProfile} selectedBadgeId={dbProfile?.selected_badge} />
           
           <div className={`p-6 rounded-3xl border ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
             <div className="flex justify-between items-center mb-5">
               <h3 className="font-bold font-syne text-lg">Amis <span className="text-[var(--accent)] ml-1">{profileFriends.length}</span></h3>
-              <button className="text-sm font-bold text-[var(--accent)] hover:underline opacity-80 hover:opacity-100">Voir tout</button>
             </div>
 
             <div className={`flex p-1 rounded-xl mb-5 ${isDark ? 'bg-gray-800/40' : 'bg-gray-100'}`}>
-              <button 
-                onClick={() => setFriendsTab('all')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${friendsTab === 'all' ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}
-              >
+              <button onClick={() => setFriendsTab('all')} className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${friendsTab === 'all' ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}>
                 Tous
               </button>
               {!isOwnProfile && (
-                <button 
-                  onClick={() => setFriendsTab('mutual')}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 ${friendsTab === 'mutual' ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}
-                >
+                <button onClick={() => setFriendsTab('mutual')} className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 ${friendsTab === 'mutual' ? 'bg-[var(--surface)] text-[var(--accent)] shadow-sm' : 'opacity-60 hover:opacity-100'}`}>
                   En commun <span className="bg-[var(--accent-dim)] px-1.5 rounded-md text-[9px]">{mutualFriendsList.length}</span>
                 </button>
               )}
@@ -639,11 +645,7 @@ export default function Profile() {
                 {activeFriendsList.slice(0, 9).map(friend => (
                   <Link to={`/profile/@${friend.username}`} key={friend.id} className="flex flex-col items-center gap-1.5 cursor-pointer group">
                     <div className={`w-full aspect-square rounded-xl flex items-center justify-center font-bold text-lg overflow-hidden border shadow-sm transition-transform duration-200 group-hover:scale-105 group-hover:shadow-md group-hover:border-[var(--accent)] ${isDark ? 'border-gray-800 bg-[var(--surface2)] text-[var(--accent)]' : 'border-gray-200 bg-gray-100 text-[var(--accent)]'}`}>
-                      {friend.avatar_url ? (
-                        <img src={friend.avatar_url} alt={friend.full_name} className="w-full h-full object-cover" loading="lazy" />
-                      ) : (
-                        friend.full_name?.charAt(0).toUpperCase() || 'U'
-                      )}
+                      {friend.avatar_url ? <img src={friend.avatar_url} alt={friend.full_name} className="w-full h-full object-cover" loading="lazy" /> : friend.full_name?.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <span className="text-[11px] font-bold opacity-70 group-hover:opacity-100 group-hover:text-[var(--accent)] truncate w-full text-center transition-colors">
                       {friend.full_name.split(' ')[0]}
@@ -653,7 +655,6 @@ export default function Profile() {
               </div>
             )}
           </div>
-          
         </aside>
 
       </main>

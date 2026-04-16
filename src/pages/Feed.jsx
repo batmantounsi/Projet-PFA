@@ -4,16 +4,15 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
-import CommentSection from '../components/CommentSection'
 import SuggestedUsers from '../components/SuggestedUsers'
+import PostCard from '../components/PostCard' // <-- NOTRE NOUVEAU COMPOSANT !
 
-// Premium Verification Badge SVG
+// Premium Verification Badge SVG (Conservé pour les Reports)
 const VerifiedBadge = ({ className = "w-4 h-4 inline-block ml-1 text-[var(--accent)]" }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24">
     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
   </svg>
 )
-//--------------------------------
 
 const timeAgo = (dateString) => {
   const date = new Date(dateString);
@@ -29,13 +28,7 @@ const timeAgo = (dateString) => {
   return date.toLocaleDateString('fr-FR');
 }
 
-const isImage = (url) => {
-  if (!url) return false;
-  return url.match(/\.(jpeg|jpg|gif|png|webp)(\?.*)?$/i) != null;
-}
-
 export default function Feed() {
-  // NEW: Added setProfile to update XP instantly
   const { user, setProfile } = useAuth()
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -50,9 +43,8 @@ export default function Feed() {
   const [isSubmittingPost, setIsSubmittingPost] = useState(false)
   const [isComposingPost, setIsComposingPost] = useState(false)
   const fileInputRef = useRef(null)
-  const [expandedPosts, setExpandedPosts] = useState({})
 
-  const [activeDropdown, setActiveDropdown] = useState(null)
+  const [activeDropdown, setActiveDropdown] = useState(null) // Toujours utilisé pour les Signalements (Reports)
 
   const [reports, setReports] = useState([])
   const [reportType, setReportType] = useState('Hardware Failure')
@@ -60,10 +52,6 @@ export default function Feed() {
   const [reportDescription, setReportDescription] = useState('')
   const [isSubmittingReport, setIsSubmittingReport] = useState(false)
   const [isComposingReport, setIsComposingReport] = useState(false)
-
-  const toggleComments = (postId) => {
-    setExpandedPosts(prev => ({ ...prev, [postId]: !prev[postId] }))
-  }
 
   useEffect(() => {
     fetchPosts()
@@ -92,7 +80,16 @@ export default function Feed() {
       .from('posts')
       .select(`*, profiles:author_id (full_name, username, filiere, avatar_url, is_verified), votes (user_id, vote_type), comments (id)`)
       .order('created_at', { ascending: false })
-    if (!error) setPosts(data || [])
+    
+    if (!error && data) {
+      const enhancedData = data.map(post => ({
+        ...post,
+        reposted_by: post.reposted_by || [],
+        repostCount: (post.reposted_by || []).length,
+        isReposted: (post.reposted_by || []).includes(user?.id)
+      }))
+      setPosts(enhancedData)
+    }
     setTimeout(() => setLoading(false), 300)
   }
 
@@ -122,7 +119,6 @@ export default function Feed() {
 
     const { error } = await supabase.from('posts').insert([{ author_id: user.id, title, content, file_url: fileUrl }])
     if (!error) {
-      // NEW: Award 15 XP for posting
       await supabase.rpc('increment_xp', { user_id: user.id, amount: 15 })
       setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 15 }))
 
@@ -159,6 +155,22 @@ export default function Feed() {
     else if (currentVote !== 0) await supabase.from('votes').update({ vote_type: voteValue }).match({ post_id: postId, user_id: user.id });
     else await supabase.from('votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
   }
+  const handleRepostStandard = async (postId) => {
+    const post = posts.find(p => p.id === postId)
+    if (!post) return
+    
+    const currentReposters = post.reposted_by || []
+    const isCurrentlyReposted = currentReposters.includes(user.id)
+    const newReposters = isCurrentlyReposted ? currentReposters.filter(id => id !== user.id) : [...currentReposters, user.id]
+
+    setPosts(currentPosts => currentPosts.map(p => {
+      if (p.id === postId) return { ...p, reposted_by: newReposters, isReposted: !isCurrentlyReposted, repostCount: newReposters.length };
+      return p;
+    }));
+
+    const { error } = await supabase.rpc('toggle_standard_repost', { p_post_id: postId, p_user_id: user.id });
+    if (error) console.error("Erreur de repost:", error);
+  }
 
   const handleCreateReport = async (e) => {
     e.preventDefault()
@@ -171,7 +183,6 @@ export default function Feed() {
       description: reportDescription
     }])
     if (!error) {
-      // NEW: Award 15 XP for creating a report
       await supabase.rpc('increment_xp', { user_id: user.id, amount: 15 })
       setProfile(prev => ({ ...prev, xp: (prev?.xp || 0) + 15 }))
 
@@ -275,7 +286,7 @@ export default function Feed() {
                       <span className="truncate max-w-[150px]">{file ? file.name : 'Photo ou PDF'}</span>
                     </label>
                     
-                    {file && <button type="button" onClick={() => setFile(null)} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition hover:bg-red-500/10">✕</button>}
+                    {file && <button type="button" onClick={() => { setFile(null); if(fileInputRef.current) fileInputRef.current.value = ''; }} className="text-gray-400 hover:text-red-500 p-2 rounded-full transition hover:bg-red-500/10">✕</button>}
                   </div>
                   <div className="flex items-center gap-3">
                     {isComposingPost && !title && <button type="button" onClick={() => setIsComposingPost(false)} className="text-sm font-medium opacity-50 hover:opacity-100 transition">Annuler</button>}
@@ -364,7 +375,7 @@ export default function Feed() {
         </div>
 
         {/* --- DYNAMIC FEED LIST --- */}
-        <div key={sortBy} className="flex flex-col gap-6 animate-smooth-appear">
+        <div key={sortBy} className="flex flex-col gap-6 animate-smooth-appear pb-20">
           {loading ? (
             <><PostSkeleton /><PostSkeleton /><PostSkeleton /></>
           ) : sortBy === 'reports' ? (
@@ -482,132 +493,21 @@ export default function Feed() {
               })
             )
           ) : (
-            // POSTS RENDERING
+            // --- NOUVEAU RENDU DES POSTS (SOCIAL) ---
             sortedPosts.length === 0 ? (
               <div className="text-center py-20 opacity-40 font-medium">Le fil d'actualité est vide. Lance la première discussion !</div>
             ) : (
-              sortedPosts.map(post => {
-                const score = post.votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
-                const userVote = post.votes?.find(v => v.user_id === user?.id)?.vote_type || 0;
-                const isExpanded = expandedPosts[post.id];
-                
-                const commentCount = post.comments?.length || 0;
-                const commentText = commentCount > 0 ? `${commentCount} Commentaire${commentCount > 1 ? 's' : ''}` : 'Commenter';
-
-                return (
-                  <article key={post.id} className={`p-6 sm:p-8 rounded-3xl border transition-all duration-300 hover:shadow-lg ${isDark ? 'bg-[#11131A] border-gray-800/60 hover:border-gray-700' : 'bg-white border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:border-gray-200'}`}>
-                    
-                    <div className="flex justify-between items-start mb-5">
-                      
-                      <Link to={`/profile/@${post.profiles?.username}`} className="flex items-center gap-3 group">
-                        <div className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg shadow-inner overflow-hidden transition-transform group-hover:scale-105 bg-gradient-to-br from-[var(--accent-dim)] to-blue-500/20 text-[var(--accent)] border ${isDark ? 'border-white/5' : 'border-black/5'}`}>
-                          {post.profiles?.avatar_url ? (
-                            <img src={post.profiles.avatar_url} alt="Profile" className="w-full h-full object-cover" />
-                          ) : (
-                            post.profiles?.full_name?.charAt(0).toUpperCase() || 'E'
-                          )}
-                        </div>
-
-                        <div>
-                          <p className="font-bold text-[15px] group-hover:text-[var(--accent)] transition-colors flex items-center">
-                            {post.profiles?.full_name || 'Utilisateur Inconnu'}
-                            {/* NEW: Render Badge */}
-                            {post.profiles?.is_verified && <VerifiedBadge />}
-                          </p>
-                          <p className="text-xs font-medium opacity-50">{post.profiles?.filiere || 'Filière non spécifiée'}</p>
-                        </div>
-                      </Link>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium opacity-40">{timeAgo(post.created_at)}</span>
-                        
-                        {/* 3-Dots Dropdown for Posts */}
-                        <div className="relative">
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); setActiveDropdown(activeDropdown === post.id ? null : post.id); }} 
-                            className="text-gray-400 hover:text-[var(--accent)] p-1 rounded-full transition-colors active:scale-95"
-                          >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
-                          </button>
-                          
-                          {activeDropdown === post.id && (
-                            <div className={`absolute right-0 mt-2 w-48 rounded-xl shadow-xl border z-50 overflow-hidden animate-modal-pop ${isDark ? 'bg-[#1a1d2d] border-gray-800' : 'bg-white border-gray-100'}`} onClick={(e) => e.stopPropagation()}>
-                              <button className={`w-full text-left px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                                Partager
-                              </button>
-                              {post.author_id === user.id && (
-                                <button 
-                                  onClick={() => { handleDeletePost(post.id); setActiveDropdown(null); }} 
-                                  className={`w-full text-left px-4 py-3 text-sm font-bold text-red-500 transition-colors flex items-center gap-2 ${isDark ? 'hover:bg-red-500/10' : 'hover:bg-red-50'}`}
-                                >
-                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                  Supprimer
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-
-                      </div>
-                    </div>
-
-                    <h3 className="text-xl font-bold font-syne mb-3 leading-tight">{post.title}</h3>
-                    {post.content && <p className={`text-[15px] leading-relaxed mb-5 whitespace-pre-wrap ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>{post.content}</p>}
-
-                    {/* Dynamic Image OR PDF Rendering */}
-                    {post.file_url && (
-                      isImage(post.file_url) ? (
-                        <div className={`mb-5 rounded-2xl overflow-hidden border flex justify-center items-center ${isDark ? 'border-gray-800 bg-black/30' : 'border-gray-200 bg-gray-50'}`}>
-                          <img src={post.file_url} alt="Contenu du post" className="max-w-full max-h-[500px] object-contain rounded-2xl" loading="lazy" />
-                        </div>
-                      ) : (
-                        <a href={post.file_url} target="_blank" rel="noopener noreferrer" className={`mb-5 p-4 rounded-2xl border flex items-center gap-4 transition-all group ${isDark ? 'bg-[#07090F] border-gray-800 hover:border-[var(--accent)]/30' : 'bg-gray-50 border-gray-200 hover:border-[var(--accent)]/40 hover:bg-[var(--accent-dim)]/30'}`}>
-                          <div className="p-3 rounded-xl bg-[var(--accent-dim)] text-[var(--accent)] group-hover:scale-105 transition-transform">
-                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold group-hover:text-[var(--accent)] transition-colors">Pièce jointe (PDF)</p>
-                            <p className="text-xs opacity-50 mt-0.5">Cliquez pour voir ou télécharger</p>
-                          </div>
-                        </a>
-                      )
-                    )}
-
-                    <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center gap-6">
-                        <div className={`flex items-center rounded-full border ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-                          <button onClick={() => handleVote(post.id, userVote, 1)} className={`p-2 px-3 transition-colors rounded-l-full active:scale-90 ${userVote === 1 ? 'text-emerald-500 bg-emerald-500/10' : 'hover:text-emerald-500 hover:bg-emerald-500/5'}`}>
-                            <svg className="w-5 h-5" fill={userVote === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg>
-                          </button>
-                          <span className={`font-bold text-sm px-1 min-w-[24px] text-center ${userVote === 1 ? 'text-emerald-500' : userVote === -1 ? 'text-red-500' : ''}`}>
-                            {score}
-                          </span>
-                          <button onClick={() => handleVote(post.id, userVote, -1)} className={`p-2 px-3 transition-colors rounded-r-full active:scale-90 ${userVote === -1 ? 'text-red-500 bg-red-500/10' : 'hover:text-red-500 hover:bg-red-500/5'}`}>
-                            <svg className="w-5 h-5" fill={userVote === -1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path></svg>
-                          </button>
-                        </div>
-                        
-                        <button onClick={() => toggleComments(post.id)} className={`flex items-center gap-2 transition-all text-sm font-semibold active:scale-95 ${isExpanded ? 'opacity-100 text-[var(--accent)]' : 'opacity-60 hover:opacity-100 hover:text-[var(--accent)]'}`}>
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-                            {commentText}
-                        </button>
-                      </div>
-
-                      <div className={`transition-all duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-                           <button onClick={() => toggleComments(post.id)} className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">Masquer</button>
-                      </div>
-                    </div>
-
-                    <div className={`grid transition-all duration-300 ease-in-out ${isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                      <div className="overflow-hidden">
-                         {isExpanded && <CommentSection postId={post.id} user={user} isDark={isDark} />}
-                      </div>
-                    </div>
-
-                  </article>
-                )
-              })
+              sortedPosts.map(post => (
+                <PostCard 
+                  key={post.id}
+                  post={post}
+                  user={user}
+                  isDark={isDark}
+                  onVote={handleVote}
+                  onRepost={handleRepostStandard}
+                  onDelete={handleDeletePost}
+                />
+              ))
             )
           )}
         </div>

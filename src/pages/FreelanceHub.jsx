@@ -71,11 +71,12 @@ export default function FreelanceHub() {
       .order('created_at', { ascending: false })
 
     if (!error && data) {
-      // Injection des données de Repost locales (simulation de la base de données)
+      // VRAIE logique basée sur la nouvelle colonne `reposted_by`
       const enhancedData = data.map(post => ({
         ...post,
-        repostCount: Math.floor(Math.random() * 5), // Simulation d'anciens reposts
-        isReposted: false // État initial de l'utilisateur
+        reposted_by: post.reposted_by || [], // Sécurité si la colonne est vide
+        repostCount: (post.reposted_by || []).length, 
+        isReposted: (post.reposted_by || []).includes(user?.id) 
       }))
       setPosts(enhancedData)
     }
@@ -184,22 +185,50 @@ export default function FreelanceHub() {
   }
 
   // LA NOUVELLE FONCTION REPOST INTELLIGENTE
-  const handleRepostToggle = (postId) => {
-    setPosts(currentPosts => currentPosts.map(post => {
-      if (post.id === postId) {
-        const newIsReposted = !post.isReposted;
-        const newCount = newIsReposted ? post.repostCount + 1 : post.repostCount - 1;
-        
-        if (newIsReposted) {
-          showToast("Post republié sur votre réseau", 'success');
-        } else {
-          showToast("Republication annulée", 'info');
-        }
+  const handleRepostToggle = async (postId) => {
+    // 1. Trouver le post actuel
+    const post = posts.find(p => p.id === postId)
+    if (!post) return
+    
+    // 2. Préparer le nouveau tableau pour l'UI Optimiste
+    const currentReposters = post.reposted_by || []
+    const isCurrentlyReposted = currentReposters.includes(user.id)
+    
+    let newReposters;
+    
+    if (isCurrentlyReposted) {
+      newReposters = currentReposters.filter(id => id !== user.id)
+      showToast("Republication annulée", 'info')
+    } else {
+      newReposters = [...currentReposters, user.id]
+      showToast("Post republié sur votre réseau", 'success')
+    }
 
-        return { ...post, isReposted: newIsReposted, repostCount: newCount };
+    // 3. Mise à jour "Optimiste" de l'interface (Instantané pour l'utilisateur)
+    setPosts(currentPosts => currentPosts.map(p => {
+      if (p.id === postId) {
+        return { 
+          ...p, 
+          reposted_by: newReposters,
+          isReposted: !isCurrentlyReposted, 
+          repostCount: newReposters.length 
+        };
       }
-      return post;
+      return p;
     }));
+
+    // 4. Appel de notre fonction SQL (RPC) !
+    const { error } = await supabase.rpc('toggle_repost', {
+      p_post_id: postId,
+      p_user_id: user.id
+    });
+
+    if (error) {
+      console.error("Erreur lors du repost:", error)
+      showToast("Erreur de synchronisation", 'error')
+      // Si ça échoue, on recharge la liste pour corriger l'erreur visuelle
+      fetchProPosts()
+    }
   }
 
   const handleSend = () => showToast("Ouverture de la messagerie...", 'info')
