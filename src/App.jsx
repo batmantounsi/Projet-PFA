@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter,HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import Login     from './pages/Login'
@@ -20,6 +20,16 @@ import FreelanceLayout from './layouts/FreelanceLayout'
 import ChatWidget from './components/ChatWidget'
 import ChatPage from './pages/ChatPage'
 import Pricing from './pages/Pricing'
+
+function SmartRouter({ children }) {
+  // Check if the app is running as a local file (Electron) or on a web server (Vercel)
+  const isElectron = window.location.protocol === 'file:' || window.electronAPI !== undefined;
+
+  if (isElectron) {
+    return <HashRouter>{children}</HashRouter>
+  }
+  return <BrowserRouter>{children}</BrowserRouter>
+}
 
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
@@ -45,7 +55,7 @@ function AppRoutes() {
   const { user } = useAuth() 
 
   return (
-    <BrowserRouter>
+    <SmartRouter>
       <Routes>
         <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
@@ -76,7 +86,7 @@ function AppRoutes() {
       
       {/* Unified AI Widget for the whole platform */}
       {user && <ChatWidget />}
-    </BrowserRouter>
+    </SmartRouter>
   )
 }
 
