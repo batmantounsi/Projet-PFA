@@ -18,10 +18,10 @@ export const AuthProvider = ({ children }) => {
         return
       }
 
-      // 🚨 CRITICAL FIX: Added xp, selected_badge, filiere, and niveau to the select query!
+      // MERGED FIX: Select '*' to get both Prestige (XP/Badges) and AI (Credits/Subscription)
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url, full_name, username, is_verified, role, banned_until, ban_reason, xp, selected_badge, filiere, niveau')
+        .select('*')
         .eq('id', sessionUser.id)
         .single()
 
@@ -35,7 +35,7 @@ export const AuthProvider = ({ children }) => {
         })
       } else {
         setUser(sessionUser)
-        setProfile(data) 
+        setProfile(data) // Profile now contains full unified data
         setBanDetails(null)
       }
       setLoading(false)
