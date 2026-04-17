@@ -1,9 +1,10 @@
-import { BrowserRouter,HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import { ThemeProvider } from './context/ThemeContext'
-import Login     from './pages/Login'
+import { ThemeProvider, useTheme } from './context/ThemeContext'
+import Login from './pages/Login'
 import Register from './pages/Register'
-import Profile  from './pages/Profile'
+import Profile from './pages/Profile'
 import Feed from './pages/Feed'
 import Admin from './pages/Admin'
 import Settings from './pages/Settings'
@@ -21,16 +22,59 @@ import ChatWidget from './components/ChatWidget'
 import ChatPage from './pages/ChatPage'
 import Pricing from './pages/Pricing'
 
-function SmartRouter({ children }) {
-  // Check if the app is running as a local file (Electron) or on a web server (Vercel)
-  const isElectron = window.location.protocol === 'file:' || window.electronAPI !== undefined;
+// --- 1. NEW: THE DESKTOP SPLASH SCREEN ---
+function DesktopSplashScreen({ onFinish }) {
+  const { theme } = useTheme()
+  const isDark = theme === 'dark'
 
+  useEffect(() => {
+    // Show the splash screen for exactly 2.5 seconds to simulate loading/checking for updates
+    const timer = setTimeout(() => {
+      onFinish()
+    }, 2500)
+    return () => clearTimeout(timer)
+  }, [onFinish])
+
+  return (
+    <div 
+      className={`h-screen w-screen flex flex-col items-center justify-center fixed inset-0 z-[99999] transition-opacity duration-500 ${isDark ? 'bg-[#07090F]' : 'bg-[#F0F2FA]'}`}
+      style={{ WebkitAppRegion: 'drag' }} // Makes the whole splash screen draggable!
+    >
+      <div className="relative flex flex-col items-center animate-smooth-appear">
+        {/* Glowing pulsing logo */}
+        <div className="relative w-24 h-24 mb-8 flex items-center justify-center animate-bounce" style={{ animationDuration: '2s' }}>
+          <div className="absolute inset-0 bg-[var(--accent)] rounded-full blur-xl opacity-40 animate-pulse"></div>
+          <div className="relative w-16 h-16 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center text-3xl font-black shadow-2xl">
+            U
+          </div>
+        </div>
+        
+        <h1 className={`text-2xl font-black font-syne tracking-widest uppercase mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+          UniPlatform
+        </h1>
+        
+        {/* Loading spinner and text */}
+        <div className="flex items-center gap-3 opacity-60">
+          <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
+          <span className={`text-xs font-bold uppercase tracking-widest ${isDark ? 'text-white' : 'text-gray-900'}`}>
+            Recherche de mises à jour...
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// --- 2. SMART ROUTER ---
+function SmartRouter({ children }) {
+  const isElectron = window.location.protocol === 'file:' || window.electronAPI !== undefined;
   if (isElectron) {
     return <HashRouter>{children}</HashRouter>
   }
   return <BrowserRouter>{children}</BrowserRouter>
 }
 
+// --- 3. ROUTE PROTECTION ---
 function PublicRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullScreenSpinner />
@@ -51,6 +95,7 @@ function FullScreenSpinner() {
   )
 }
 
+// --- 4. APP ROUTES ---
 function AppRoutes() {
   const { user } = useAuth() 
 
@@ -64,11 +109,8 @@ function AppRoutes() {
         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
         <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} /> 
         
-        {/* 🚨 CRITICAL FIX: Admin and Settings MUST be PrivateRoutes! */}
         <Route path="/admin" element={<PrivateRoute><Admin /></PrivateRoute>} />
         <Route path="/settings" element={<PrivateRoute><Settings /></PrivateRoute>} />
-        
-        {/* Reset Password usually stays unprotected so users can access the token link */}
         <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* AI & BILLING ROUTES */}
@@ -84,17 +126,27 @@ function AppRoutes() {
         </Route>
       </Routes>
       
-      {/* Unified AI Widget for the whole platform */}
       {user && <ChatWidget />}
     </SmartRouter>
   )
 }
 
+// --- 5. MAIN ENTRY POINT WITH SPLASH LOGIC ---
 export default function App() {
+  // Check if we are running in the Desktop App
+  const isElectron = window.location.protocol === 'file:' || window.electronAPI !== undefined;
+  
+  // If desktop, start with splash screen = true. If web, skip it entirely (false).
+  const [showSplash, setShowSplash] = useState(isElectron);
+
   return (
     <ThemeProvider>
       <AuthProvider>
-        <AppRoutes />
+        {showSplash ? (
+          <DesktopSplashScreen onFinish={() => setShowSplash(false)} />
+        ) : (
+          <AppRoutes />
+        )}
       </AuthProvider>
     </ThemeProvider>
   )
