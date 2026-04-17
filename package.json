@@ -14,12 +14,14 @@
   },
   "build": {
     "appId": "com.uniplatform.app",
-    "publish": [{
-      "provider": "github",
-      "owner": "batmantounsi", 
-      "repo": "Projet-PFA",
-      "private": true 
-    }],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "batmantounsi",
+        "repo": "Projet-PFA",
+        "private": true
+      }
+    ],
     "productName": "UniPlatform",
     "directories": {
       "output": "release"
@@ -34,6 +36,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.100.1",
+    "electron-updater": "^6.8.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-easy-crop": "^5.5.7",

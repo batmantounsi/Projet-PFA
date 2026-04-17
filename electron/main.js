@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { autoUpdater } from 'electron-updater';
+import pkg from 'electron-updater';
+const { autoUpdater } = pkg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,15 +16,15 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: "UniPlatform",
-    frame: false, // 🚨 LA MAGIE OPÈRE ICI : Cache la barre Windows par défaut !
+    frame: false, // Cache la barre Windows
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true, // Obligatoire pour la sécurité
-      preload: path.join(__dirname, 'preload.cjs') // Charge notre pont
+      contextIsolation: true, // Sécurité
+      preload: path.join(__dirname, 'preload.cjs')
     },
   });
 
-  // --- Écouteurs d'événements venant de React ---
+  // --- IPC Listeners ---
   ipcMain.on('window-minimize', () => mainWindow.minimize());
   ipcMain.on('window-maximize', () => {
     if (mainWindow.isMaximized()) {
@@ -33,25 +34,24 @@ function createWindow() {
     }
   });
   ipcMain.on('window-close', () => mainWindow.close());
-  // ----------------------------------------------
+  // ---------------------
 
   mainWindow.setMenuBarVisibility(false);
 
   const isDev = !app.isPackaged;
+
+  // --- Auto Updater Config ---
   if (!isDev) {
-    // Inject the Read-Only token so the app can access your private repo
     autoUpdater.requestHeaders = {
-      'Authorization': `Bearer github_pat_PASTE_YOUR_TOKEN_HERE`
+      // 🚨 REMEMBER TO PASTE YOUR REAL TOKEN HERE:
+      'Authorization': `Bearer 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` 
     };
     
-    // Automatically download the update when found
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
 
-    // Log update events (Optional: useful for debugging)
     autoUpdater.on('update-downloaded', () => {
       console.log('Update downloaded! It will install when the app closes.');
-      // You can also send an IPC message to React here to show a "Restart to Update" button!
     });
   }
 
@@ -65,7 +65,8 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
 
-  if (!app.isPackaged === false) {
+  // Check for updates only in production
+  if (app.isPackaged) {
     autoUpdater.checkForUpdatesAndNotify();
   }
 
