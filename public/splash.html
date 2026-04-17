@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>UniPlatform Updater</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: transparent;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      /* This makes the whole tiny window draggable! */
+      -webkit-app-region: drag; 
+    }
+    .updater-card {
+      width: 280px;
+      height: 330px;
+      background: #11131A; /* Matches your Dark Theme */
+      border: 1px solid #1f2233;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    }
+    .logo-container {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin-bottom: 30px;
+    }
+    .glow {
+      position: absolute;
+      inset: 0;
+      background: #4B7BFF;
+      border-radius: 50%;
+      filter: blur(15px);
+      opacity: 0.5;
+      animation: pulse 2s infinite ease-in-out;
+    }
+    .logo {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #4B7BFF;
+      border-radius: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 36px;
+      color: white;
+      font-weight: 900;
+      box-shadow: 0 0 20px rgba(75, 123, 255, 0.4);
+      animation: bounce 2s infinite cubic-bezier(0.28, 0.84, 0.42, 1);
+    }
+    .text {
+      font-size: 12px;
+      font-weight: 700;
+      color: #E4E8F1;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .spinner-container {
+      width: 140px;
+      height: 4px;
+      background: #1a1d2d;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .spinner-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 40%;
+      height: 100%;
+      background: #4B7BFF;
+      border-radius: 4px;
+      animation: slide 1.5s infinite ease-in-out;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.2); } }
+    @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+    @keyframes slide { 0% { left: -40%; } 100% { left: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="updater-card">
+    <div class="logo-container">
+      <div class="glow"></div>
+      <div class="logo">U</div>
+    </div>
+    <div class="text">Vérification...</div>
+    <div class="spinner-container">
+      <div class="spinner-bar"></div>
+    </div>
+  </div>
+</body>
+</html>
