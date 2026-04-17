@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { autoUpdater } from 'electron-updater';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,6 +38,22 @@ function createWindow() {
   mainWindow.setMenuBarVisibility(false);
 
   const isDev = !app.isPackaged;
+  if (!isDev) {
+    // Inject the Read-Only token so the app can access your private repo
+    autoUpdater.requestHeaders = {
+      'Authorization': `Bearer github_pat_PASTE_YOUR_TOKEN_HERE`
+    };
+    
+    // Automatically download the update when found
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    // Log update events (Optional: useful for debugging)
+    autoUpdater.on('update-downloaded', () => {
+      console.log('Update downloaded! It will install when the app closes.');
+      // You can also send an IPC message to React here to show a "Restart to Update" button!
+    });
+  }
 
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173');
@@ -47,6 +64,10 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+
+  if (!app.isPackaged === false) {
+    autoUpdater.checkForUpdatesAndNotify();
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

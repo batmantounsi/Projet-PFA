@@ -1,7 +1,7 @@
 {
   "name": "uni-platform",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "main": "electron/main.js",
   "scripts": {
@@ -14,6 +14,12 @@
   },
   "build": {
     "appId": "com.uniplatform.app",
+    "publish": [{
+      "provider": "github",
+      "owner": "batmantounsi", 
+      "repo": "Projet-PFA",
+      "private": true 
+    }],
     "productName": "UniPlatform",
     "directories": {
       "output": "release"
