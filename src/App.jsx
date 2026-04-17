@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 import Login from './pages/Login'
@@ -22,38 +22,34 @@ import ChatWidget from './components/ChatWidget'
 import ChatPage from './pages/ChatPage'
 import Pricing from './pages/Pricing'
 
-// --- 1. NEW: THE DESKTOP SPLASH SCREEN ---
+// MESSAGES IMPORT
+import Messages from './pages/Messages'
+
+// --- 1. THE DESKTOP SPLASH SCREEN ---
 function DesktopSplashScreen({ onFinish }) {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
 
   useEffect(() => {
-    // Show the splash screen for exactly 2.5 seconds to simulate loading/checking for updates
-    const timer = setTimeout(() => {
-      onFinish()
-    }, 2500)
+    const timer = setTimeout(() => onFinish(), 2500)
     return () => clearTimeout(timer)
   }, [onFinish])
 
   return (
     <div 
       className={`h-screen w-screen flex flex-col items-center justify-center fixed inset-0 z-[99999] transition-opacity duration-500 ${isDark ? 'bg-[#07090F]' : 'bg-[#F0F2FA]'}`}
-      style={{ WebkitAppRegion: 'drag' }} // Makes the whole splash screen draggable!
+      style={{ WebkitAppRegion: 'drag' }} 
     >
       <div className="relative flex flex-col items-center animate-smooth-appear">
-        {/* Glowing pulsing logo */}
         <div className="relative w-24 h-24 mb-8 flex items-center justify-center animate-bounce" style={{ animationDuration: '2s' }}>
           <div className="absolute inset-0 bg-[var(--accent)] rounded-full blur-xl opacity-40 animate-pulse"></div>
           <div className="relative w-16 h-16 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center text-3xl font-black shadow-2xl">
             U
           </div>
         </div>
-        
         <h1 className={`text-2xl font-black font-syne tracking-widest uppercase mb-4 ${isDark ? 'text-white' : 'text-gray-900'}`}>
           UniPlatform
         </h1>
-        
-        {/* Loading spinner and text */}
         <div className="flex items-center gap-3 opacity-60">
           <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
           <span className={`text-xs font-bold uppercase tracking-widest ${isDark ? 'text-white' : 'text-gray-900'}`}>
@@ -95,10 +91,22 @@ function FullScreenSpinner() {
   )
 }
 
-// --- 4. APP ROUTES ---
-function AppRoutes() {
-  const { user } = useAuth() 
+// --- 4. NEW: GLOBAL OVERLAYS MANAGER ---
+// We use this component inside the Router so we have access to useLocation()
+function GlobalOverlays() {
+  const { user } = useAuth()
+  const location = useLocation()
 
+  // 🚨 Hide the AI bubble if the user is not logged in, OR if they are on the Messages or Chat pages!
+  if (!user || location.pathname === '/messages' || location.pathname === '/chat') {
+    return null;
+  }
+
+  return <ChatWidget />
+}
+
+// --- 5. APP ROUTES ---
+function AppRoutes() {
   return (
     <SmartRouter>
       <Routes>
@@ -106,6 +114,7 @@ function AppRoutes() {
         <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
         
         <Route path="/feed" element={<PrivateRoute><Feed /></PrivateRoute>} />
+        <Route path="/messages" element={<PrivateRoute><Messages /></PrivateRoute>} />
         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
         <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} /> 
         
@@ -126,17 +135,15 @@ function AppRoutes() {
         </Route>
       </Routes>
       
-      {user && <ChatWidget />}
+      {/* Replaced {user && <ChatWidget />} with our smart overlays component */}
+      <GlobalOverlays />
     </SmartRouter>
   )
 }
 
-// --- 5. MAIN ENTRY POINT WITH SPLASH LOGIC ---
+// --- 6. MAIN ENTRY POINT ---
 export default function App() {
-  // Check if we are running in the Desktop App
   const isElectron = window.location.protocol === 'file:' || window.electronAPI !== undefined;
-  
-  // If desktop, start with splash screen = true. If web, skip it entirely (false).
   const [showSplash, setShowSplash] = useState(isElectron);
 
   return (
