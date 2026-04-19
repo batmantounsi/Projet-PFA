@@ -25,6 +25,12 @@ export default function Admin() {
   const [users, setUsers] = useState([])
   const [verifications, setVerifications] = useState([]) 
   
+  // 🚨 NEW: Release Notes State
+  const [releaseNotes, setReleaseNotes] = useState([])
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false)
+  const [noteForm, setNoteForm] = useState({ id: null, version: '', title: '', content: '', is_published: false })
+  const [isSavingNote, setIsSavingNote] = useState(false)
+  
   const [activeTab, setActiveTab] = useState('reports') 
   const [reportFilter, setReportFilter] = useState('All')
   
@@ -49,6 +55,7 @@ export default function Admin() {
         fetchAdminReports()
         fetchUsers()
         fetchVerifications()
+        fetchReleaseNotes() // 🚨 Fetch updates
       }
       setLoadingAccess(false)
     }
@@ -68,6 +75,57 @@ export default function Admin() {
   const fetchVerifications = async () => {
     const { data } = await supabase.from('verification_requests').select(`*, profiles:user_id (full_name, username, avatar_url)`).eq('status', 'pending').order('created_at', { ascending: true })
     setVerifications(data || [])
+  }
+
+  // 🚨 NEW: Fetch Release Notes
+  const fetchReleaseNotes = async () => {
+    const { data } = await supabase.from('release_notes').select('*').order('created_at', { ascending: false })
+    setReleaseNotes(data || [])
+  }
+
+  // 🚨 NEW: Handle Save Release Note
+  const handleSaveNote = async (e) => {
+    e.preventDefault()
+    setIsSavingNote(true)
+    
+    const payload = {
+      version: noteForm.version,
+      title: noteForm.title,
+      content: noteForm.content,
+      is_published: noteForm.is_published
+    }
+
+    if (noteForm.id) {
+      // Update
+      await supabase.from('release_notes').update(payload).eq('id', noteForm.id)
+    } else {
+      // Insert
+      await supabase.from('release_notes').insert(payload)
+    }
+
+    await fetchReleaseNotes()
+    setIsNoteModalOpen(false)
+    setIsSavingNote(false)
+  }
+
+  const handleDeleteNote = async (id) => {
+    if (!window.confirm("Supprimer cette note de mise à jour ?")) return
+    await supabase.from('release_notes').delete().eq('id', id)
+    setReleaseNotes(current => current.filter(n => n.id !== id))
+  }
+
+  const handleTogglePublish = async (id, currentStatus) => {
+    await supabase.from('release_notes').update({ is_published: !currentStatus }).eq('id', id)
+    setReleaseNotes(current => current.map(n => n.id === id ? { ...n, is_published: !currentStatus } : n))
+  }
+
+  const openNoteModal = (note = null) => {
+    if (note) {
+      setNoteForm(note)
+    } else {
+      setNoteForm({ id: null, version: '', title: '', content: '', is_published: false })
+    }
+    setIsNoteModalOpen(true)
   }
 
   const handleVerificationAction = async (requestId, userId, action) => {
@@ -136,6 +194,42 @@ export default function Admin() {
     <div className={`min-h-screen transition-colors duration-300 ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
       <Navbar />
 
+      {/* 🚨 RELEASE NOTE MODAL */}
+      {isNoteModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 animate-backdrop-fade">
+          <div className={`w-full max-w-lg p-6 sm:p-8 rounded-3xl shadow-2xl transform transition-all animate-modal-pop ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-200'}`}>
+            <h3 className="text-xl font-bold font-syne mb-6">{noteForm.id ? 'Modifier la mise à jour' : 'Nouvelle mise à jour'}</h3>
+            <form onSubmit={handleSaveNote} className="flex flex-col gap-4">
+              <div className="flex gap-4">
+                <div className="w-1/3">
+                  <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Version</label>
+                  <input required placeholder="ex: 1.1.0" value={noteForm.version} onChange={e => setNoteForm({...noteForm, version: e.target.value})} className={`w-full p-3.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all text-sm font-medium ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} />
+                </div>
+                <div className="w-2/3">
+                  <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Titre</label>
+                  <input required placeholder="Quoi de neuf ?" value={noteForm.title} onChange={e => setNoteForm({...noteForm, title: e.target.value})} className={`w-full p-3.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all text-sm font-medium ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Contenu</label>
+                <textarea required placeholder="Détails de la mise à jour..." value={noteForm.content} onChange={e => setNoteForm({...noteForm, content: e.target.value})} rows={5} className={`w-full p-3.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-all resize-none text-sm ${isDark ? 'bg-[#07090F] border-gray-800 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} />
+              </div>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" checked={noteForm.is_published} onChange={e => setNoteForm({...noteForm, is_published: e.target.checked})} className="w-5 h-5 rounded accent-[var(--accent)]" />
+                <span className="text-sm font-bold">Publier immédiatement aux utilisateurs</span>
+              </label>
+              <div className="flex gap-3 mt-4">
+                <button type="button" onClick={() => setIsNoteModalOpen(false)} disabled={isSavingNote} className={`flex-1 py-3 rounded-xl font-bold transition-all ${isDark ? 'bg-gray-800 text-white hover:bg-gray-700' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>Annuler</button>
+                <button type="submit" disabled={isSavingNote} className="flex-1 py-3 rounded-xl font-bold transition-all bg-[var(--accent)] hover:brightness-110 active:scale-95 text-white shadow-lg shadow-[var(--accent-glow)] flex justify-center items-center">
+                  {isSavingNote ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : 'Enregistrer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* BAN MODAL (Existing) */}
       {isBanModalOpen && selectedUser && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 animate-backdrop-fade">
           <div className={`w-full max-w-md p-6 sm:p-8 rounded-3xl shadow-2xl transform transition-all animate-modal-pop ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-200'}`}>
@@ -193,7 +287,11 @@ export default function Admin() {
             {verifications.length > 0 && <span className={`text-[10px] px-2 py-0.5 rounded-full ${activeTab === 'verifications' ? 'bg-white/20' : 'bg-blue-500 text-white'}`}>{verifications.length}</span>}
           </button>
 
-          {/* NEW BUTTON FOR FREELANCE ADMIN SPACE */}
+          {/* 🚨 NEW: RELEASE NOTES TAB */}
+          <button onClick={() => setActiveTab('updates')} className={`flex items-center justify-between px-4 py-3 rounded-xl font-bold text-sm transition-all text-left ${activeTab === 'updates' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}`}>
+            <div className="flex items-center gap-3"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg> Mises à jour</div>
+          </button>
+
           <button onClick={() => setActiveTab('freelance')} className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left mt-4 border-t ${isDark ? 'border-gray-800' : 'border-gray-200'} pt-4 ${activeTab === 'freelance' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : `opacity-60 hover:opacity-100 ${isDark ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}`}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg> Espace Freelance
           </button>
@@ -370,7 +468,56 @@ export default function Admin() {
             </div>
           )}
 
-          {/* --- NEW TAB 4: FREELANCE ADMIN SPACE --- */}
+          {/* 🚨 NEW TAB 4: RELEASE NOTES */}
+          {activeTab === 'updates' && (
+             <div className="animate-smooth-appear flex flex-col gap-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className={`px-5 py-3 rounded-2xl border flex items-center gap-4 ${isDark ? 'bg-[#11131A] border-gray-800/60' : 'bg-white border-gray-100 shadow-sm'}`}>
+                  <span className="font-bold text-sm opacity-60 uppercase tracking-wider">Mises à jour</span>
+                  <span className="font-black text-2xl text-[var(--accent)]">{releaseNotes.length}</span>
+                </div>
+                <button onClick={() => openNoteModal()} className="px-5 py-2.5 rounded-xl font-bold text-sm bg-[var(--accent)] text-white hover:brightness-110 shadow-md shadow-[var(--accent-glow)] transition-all active:scale-95">
+                  + Créer une note
+                </button>
+              </div>
+
+              <div className={`rounded-3xl border overflow-hidden ${isDark ? 'border-gray-800/60 bg-[#11131A]' : 'border-gray-200 bg-white shadow-sm'}`}>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className={`text-[11px] uppercase tracking-wider opacity-60 border-b ${isDark ? 'border-gray-800 bg-[#07090F]' : 'border-gray-200 bg-gray-50'}`}>
+                        <th className="p-4 font-bold">Version</th><th className="p-4 font-bold">Titre</th><th className="p-4 font-bold text-center">Status</th><th className="p-4 font-bold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {releaseNotes.map(note => (
+                        <tr key={note.id} className={`border-b last:border-0 transition-colors ${isDark ? 'border-gray-800 hover:bg-white/[0.02]' : 'border-gray-100 hover:bg-black/[0.02]'}`}>
+                          <td className="p-4"><span className="text-xs font-bold px-2 py-1 rounded-md bg-gray-500/10">v{note.version}</span></td>
+                          <td className="p-4"><p className="font-bold text-sm">{note.title}</p></td>
+                          <td className="p-4 text-center">
+                            <button onClick={() => handleTogglePublish(note.id, note.is_published)} className={`text-xs font-bold px-3 py-1.5 rounded-full transition-all ${note.is_published ? 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20' : 'bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20'}`}>
+                              {note.is_published ? 'Publié (Live)' : 'Brouillon'}
+                            </button>
+                          </td>
+                          <td className="p-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button onClick={() => openNoteModal(note)} className={`p-2 rounded-lg transition-all ${isDark ? 'hover:bg-white/10 text-gray-400' : 'hover:bg-black/5 text-gray-600'}`}><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button>
+                              <button onClick={() => handleDeleteNote(note.id)} className={`p-2 rounded-lg transition-all text-red-500 ${isDark ? 'hover:bg-red-500/20' : 'hover:bg-red-50'}`}><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {releaseNotes.length === 0 && (
+                        <tr><td colSpan="4" className="p-12 text-center opacity-50"><span className="font-medium text-sm">Aucune note de mise à jour.</span></td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: FREELANCE */}
           {activeTab === 'freelance' && (
             <AdminFreelance isDark={isDark} />
           )}

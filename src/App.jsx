@@ -9,6 +9,7 @@ import Feed from './pages/Feed'
 import Admin from './pages/Admin'
 import Settings from './pages/Settings'
 import ResetPassword from './pages/ResetPassword'
+import UpdatePopup from './components/UpdatePopup'
 
 // FREELANCE IMPORTS
 import Freelance from './pages/Freelance'
@@ -99,10 +100,15 @@ function GlobalOverlays() {
 
   // 🚨 Hide the AI bubble if the user is not logged in, OR if they are on the Messages or Chat pages!
   if (!user || location.pathname === '/messages' || location.pathname === '/chat') {
-    return null;
+    return <UpdatePopup />;;
   }
 
-  return <ChatWidget />
+  return (
+    <>
+      <ChatWidget />
+      <UpdatePopup /> 
+    </>
+  )
 }
 
 // --- 5. APP ROUTES ---

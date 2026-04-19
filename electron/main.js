@@ -17,13 +17,14 @@ function createSplashWindow() {
   splashWindow = new BrowserWindow({
     width: 300,
     height: 350,
-    transparent: true, // Enables the rounded corners and floating effect
+    transparent: true,
     frame: false,
     alwaysOnTop: true,
     resizable: false,
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.cjs') // 🚨 ATTACHED PRELOAD HERE!
     }
   });
 
@@ -77,27 +78,51 @@ function createMainWindow() {
 
 // 3. AUTO UPDATER LOGIC
 if (!isDev) {
-  // 🚨 PASTE YOUR REAL GITHUB TOKEN HERE AGAIN!
   process.env.GH_TOKEN = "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";
   
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
+  // Send text updates to the splash screen
+  autoUpdater.on('checking-for-update', () => {
+    if (splashWindow) splashWindow.webContents.send('updater-status', 'Recherche de mises à jour...');
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    if (splashWindow) splashWindow.webContents.send('updater-status', `Mise à jour v${info.version} trouvée !`);
+  });
+
   // Scenario A: No update found. Launch the app!
   autoUpdater.on('update-not-available', () => {
-    // Artificial delay of 1.5s so the user can enjoy your beautiful splash screen
-    setTimeout(() => createMainWindow(), 1500); 
+    if (splashWindow) splashWindow.webContents.send('updater-status', 'Lancement de UniPlatform...');
+    setTimeout(() => createMainWindow(), 1000); 
+  });
+
+  // 🚨 THE LIVE PROGRESS BAR MAGIC
+  autoUpdater.on('download-progress', (progressObj) => {
+    if (splashWindow) {
+      const percent = Math.round(progressObj.percent);
+      splashWindow.webContents.send('updater-status', `Téléchargement... ${percent}%`);
+      splashWindow.webContents.send('updater-progress', percent);
+    }
   });
 
   // Scenario B: No internet / Error. Fallback to launching the app!
   autoUpdater.on('error', (err) => {
     console.log("Updater Error: ", err);
+    if (splashWindow) splashWindow.webContents.send('updater-status', 'Hors ligne. Lancement...');
     setTimeout(() => createMainWindow(), 1500);
   });
 
-  // Scenario C: Update found! It stays on the Splash screen while downloading, then restarts.
+  // Scenario C: Update downloaded! Install and restart silently.
   autoUpdater.on('update-downloaded', () => {
-    autoUpdater.quitAndInstall();
+    if (splashWindow) {
+      splashWindow.webContents.send('updater-status', 'Installation en cours...');
+      splashWindow.webContents.send('updater-progress', 100);
+    }
+    setTimeout(() => {
+      autoUpdater.quitAndInstall(false, true); // (isSilent, isForceRunAfter)
+    }, 2000);
   });
 }
 
