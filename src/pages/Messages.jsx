@@ -1,47 +1,156 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
-import Navbar from '../components/Navbar' // 🚨 IMPORTING THE NAVBAR!
-
-// Dummy Data
-const DUMMY_CONTACTS = [
-  { id: 1, name: 'Amine Ben Ali', username: 'amine_ba', avatar: null, lastMessage: 'Tu as le cours de React ?', time: '10:30', unread: 2 },
-  { id: 2, name: 'Sarah Mansour', username: 'sarah_m', avatar: null, lastMessage: 'On se voit à la buvette !', time: 'Hier', unread: 0 },
-  { id: 3, name: 'Dr. Youssef', username: 'prof_youssef', avatar: null, lastMessage: 'Projet validé.', time: 'Lun', unread: 0 },
-]
-
-const DUMMY_MESSAGES = [
-  { id: 1, senderId: 1, text: 'Salut !', time: '10:25' },
-  { id: 2, senderId: 'me', text: 'Hey Amine, ça va ?', time: '10:28' },
-  { id: 3, senderId: 1, text: 'Ça va super. J\'essaie de finir ce projet Electron 😅. Tu as le cours de React ?', time: '10:30' },
-]
+import { supabase } from '../supabaseClient'
+import Navbar from '../components/Navbar'
 
 export default function Messages() {
   const { theme } = useTheme()
-  const { profile } = useAuth()
+  const { user } = useAuth()
   const isDark = theme === 'dark'
 
-  const [activeChat, setActiveChat] = useState(DUMMY_CONTACTS[0])
+  const [chats, setChats] = useState([])
+  const [activeChat, setActiveChat] = useState(null)
+  const [messages, setMessages] = useState([])
   const [messageInput, setMessageInput] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  const messagesEndRef = useRef(null)
+
+  // 1. Fetch all conversations for the current user
+  useEffect(() => {
+    if (!user) return
+
+    const fetchChats = async () => {
+      // Get all chats where I am user1 or user2
+      const { data: chatsData, error: chatsError } = await supabase
+        .from('direct_chats')
+        .select('*')
+        .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+        .order('last_message_time', { ascending: false })
+
+      if (chatsError || !chatsData.length) {
+        setLoading(false)
+        return
+      }
+
+      // Figure out the IDs of the people we are chatting with
+      const otherUserIds = chatsData.map(c => c.user1_id === user.id ? c.user2_id : c.user1_id)
+
+      // Fetch their profiles
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, full_name, username, avatar_url')
+        .in('id', otherUserIds)
+
+      // Merge the chat data with the profile data
+      const formattedChats = chatsData.map(chat => {
+        const otherUserId = chat.user1_id === user.id ? chat.user2_id : chat.user1_id
+        const otherProfile = profilesData?.find(p => p.id === otherUserId) || {}
+        
+        return {
+          id: chat.id,
+          otherUserId: otherUserId,
+          name: otherProfile.full_name || 'Utilisateur inconnu',
+          username: otherProfile.username || 'user',
+          avatar: otherProfile.avatar_url,
+          lastMessage: chat.last_message || 'Nouvelle discussion',
+          time: new Date(chat.last_message_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+          unread: 0 // We will implement unread counts later
+        }
+      })
+
+      setChats(formattedChats)
+      setLoading(false)
+    }
+
+    fetchChats()
+  }, [user])
+
+  // 2. Fetch messages when a chat is selected AND listen for Realtime updates
+  useEffect(() => {
+    if (!activeChat) return
+
+    const fetchMessages = async () => {
+      const { data, error } = await supabase
+        .from('direct_messages')
+        .select('*')
+        .eq('chat_id', activeChat.id)
+        .order('created_at', { ascending: true })
+
+      if (!error && data) setMessages(data)
+    }
+
+    fetchMessages()
+
+    // Subscribe to new messages in this specific chat
+    const subscription = supabase.channel(`chat_${activeChat.id}`)
+      .on('postgres_changes', { 
+        event: 'INSERT', 
+        schema: 'public', 
+        table: 'direct_messages',
+        filter: `chat_id=eq.${activeChat.id}`
+      }, (payload) => {
+        setMessages(prev => [...prev, payload.new])
+      })
+      .subscribe()
+
+    return () => supabase.removeChannel(subscription)
+  }, [activeChat])
+
+  // Auto-scroll to bottom WHENEVER the messages array changes
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      // Using 'auto' makes it instantly snap to the bottom on load, avoiding that weird sliding effect
+      messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' })
+    }
+  }, [messages])
+
+  // 3. Send a new message
+  const handleSendMessage = async (e) => {
+    e?.preventDefault()
+    if (!messageInput.trim() || !activeChat) return
+
+    const textToSend = messageInput.trim()
+    setMessageInput('') // Clear input immediately for snappy UI feel
+
+    // Insert message
+    await supabase.from('direct_messages').insert({
+      chat_id: activeChat.id,
+      sender_id: user.id,
+      content: textToSend
+    })
+
+    // Update the conversation's last message
+    await supabase.from('direct_chats').update({
+      last_message: textToSend,
+      last_message_time: new Date().toISOString()
+    }).eq('id', activeChat.id)
+
+    // Update the local sidebar instantly
+    setChats(prevChats => {
+      const updated = prevChats.map(c => 
+        c.id === activeChat.id 
+          ? { ...c, lastMessage: textToSend, time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }
+          : c
+      )
+      // Move this chat to the top
+      return updated.sort((a, b) => a.id === activeChat.id ? -1 : b.id === activeChat.id ? 1 : 0)
+    })
+
+  }
 
   return (
-    // Outer container: Full screen height, no scrolling on the body
     <div className="flex flex-col h-screen overflow-hidden relative" style={{ background: 'var(--bg)' }}>
-      
-      {/* 1. THE NAVBAR */}
       <Navbar />
 
-      {/* BACKGROUND ORBS FOR PREMIUM FEEL */}
       <div className="uni-orb uni-orb-blue" style={{ width: 500, height: 500, top: '10%', right: -100, opacity: 0.4 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 400, height: 400, bottom: -100, left: -50, opacity: 0.3 }} />
 
-      {/* 2. MAIN LAYOUT (Sidebar + Chat) */}
       <div className="flex flex-1 overflow-hidden relative z-10">
         
-        {/* LEFT SIDEBAR: Contacts List */}
+        {/* LEFT SIDEBAR */}
         <div className={`w-[350px] flex flex-col flex-shrink-0 border-r transition-colors ${isDark ? 'border-gray-800/60 bg-[#07090F]/80 backdrop-blur-md' : 'border-gray-200 bg-white/80 backdrop-blur-md'}`}>
-          
-          {/* Sidebar Header & Search */}
           <div className="p-5">
             <h2 className="text-2xl font-bold font-syne tracking-tight mb-5">Discussions</h2>
             <div className="relative group">
@@ -54,131 +163,113 @@ export default function Messages() {
             </div>
           </div>
 
-          {/* Contact List */}
           <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
-            {DUMMY_CONTACTS.map(contact => {
-              const isActive = activeChat?.id === contact.id;
-              return (
-                <button 
-                  key={contact.id}
-                  onClick={() => setActiveChat(contact)}
-                  className={`w-full flex items-center gap-3 p-3 rounded-2xl transition-all text-left group ${isActive ? (isDark ? 'bg-gray-800 shadow-md shadow-black/20' : 'bg-white shadow-md shadow-gray-200/50 border border-gray-100') : (isDark ? 'hover:bg-gray-800/50' : 'hover:bg-gray-100')}`}
-                >
-                  <div className={`relative w-12 h-12 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-lg overflow-hidden ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-600'} ${isActive && 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-transparent'}`}>
-                    {contact.avatar ? (
-                      <img src={contact.avatar} alt={contact.name} className="w-full h-full object-cover" />
-                    ) : (
-                      contact.name.charAt(0)
-                    )}
-                    {/* Online indicator dot */}
-                    <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-[#07090F] rounded-full"></span>
-                  </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-baseline mb-1">
-                      <h3 className={`font-bold text-sm truncate ${isActive ? (isDark ? 'text-white' : 'text-gray-900') : (isDark ? 'text-gray-200' : 'text-gray-700')}`}>
-                        {contact.name}
-                      </h3>
-                      <span className={`text-[10px] font-bold flex-shrink-0 ml-2 ${isActive ? 'text-[var(--accent)]' : 'text-gray-400'}`}>
-                        {contact.time}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <p className={`text-xs truncate pr-2 ${contact.unread > 0 ? 'font-bold text-[var(--accent)]' : 'text-gray-500 dark:text-gray-400 font-medium'}`}>
-                        {contact.lastMessage}
-                      </p>
-                      {contact.unread > 0 && (
-                        <span className="bg-[var(--accent)] text-white text-[10px] font-black px-2 py-0.5 rounded-full flex-shrink-0 shadow-sm shadow-[var(--accent-glow)]">
-                          {contact.unread}
-                        </span>
+            {loading ? (
+              <div className="flex justify-center p-4"><div className="w-6 h-6 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div></div>
+            ) : chats.length === 0 ? (
+              <p className="text-center text-sm text-gray-500 mt-4">Aucune discussion.</p>
+            ) : (
+              chats.map(contact => {
+                const isActive = activeChat?.id === contact.id;
+                return (
+                  <button 
+                    key={contact.id}
+                    onClick={() => setActiveChat(contact)}
+                    className={`w-full flex items-center gap-3 p-3 rounded-2xl transition-all text-left group ${isActive ? (isDark ? 'bg-gray-800 shadow-md shadow-black/20' : 'bg-white shadow-md shadow-gray-200/50 border border-gray-100') : (isDark ? 'hover:bg-gray-800/50' : 'hover:bg-gray-100')}`}
+                  >
+                    <div className={`relative w-12 h-12 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-lg overflow-hidden ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-600'} ${isActive && 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-transparent'}`}>
+                      {contact.avatar ? (
+                        <img src={contact.avatar} alt={contact.name} className="w-full h-full object-cover" />
+                      ) : (
+                        contact.name.charAt(0)
                       )}
                     </div>
-                  </div>
-                </button>
-              )
-            })}
+                    
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-baseline mb-1">
+                        <h3 className={`font-bold text-sm truncate ${isActive ? (isDark ? 'text-white' : 'text-gray-900') : (isDark ? 'text-gray-200' : 'text-gray-700')}`}>
+                          {contact.name}
+                        </h3>
+                        <span className={`text-[10px] font-bold flex-shrink-0 ml-2 ${isActive ? 'text-[var(--accent)]' : 'text-gray-400'}`}>
+                          {contact.time}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <p className={`text-xs truncate pr-2 ${contact.unread > 0 ? 'font-bold text-[var(--accent)]' : 'text-gray-500 dark:text-gray-400 font-medium'}`}>
+                          {contact.lastMessage}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })
+            )}
           </div>
         </div>
 
         {/* RIGHT AREA: Chat Window */}
         {activeChat ? (
           <div className="flex-1 flex flex-col bg-transparent relative">
-            
-            {/* Chat Header */}
             <div className={`px-6 py-4 flex items-center justify-between border-b ${isDark ? 'border-gray-800/60 bg-[#07090F]/80 backdrop-blur-md' : 'border-gray-200/60 bg-white/80 backdrop-blur-md'} z-20`}>
               <div className="flex items-center gap-4">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-gray-100 text-[var(--accent)]'}`}>
-                  {activeChat.name.charAt(0)}
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg overflow-hidden ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-gray-100 text-[var(--accent)]'}`}>
+                  {activeChat.avatar ? <img src={activeChat.avatar} className="w-full h-full object-cover" /> : activeChat.name.charAt(0)}
                 </div>
                 <div>
                   <h2 className="font-bold text-md leading-tight">{activeChat.name}</h2>
-                  <p className="text-xs font-medium text-gray-500 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> En ligne
-                  </p>
+                  <p className="text-xs font-medium text-gray-500">@{activeChat.username}</p>
                 </div>
               </div>
-              <button className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-600'}`}>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </button>
             </div>
 
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 z-10 relative scroll-smooth">
-              {/* Date Separator */}
-              <div className="flex justify-center my-2">
-                <span className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full ${isDark ? 'bg-gray-800/50 text-gray-400' : 'bg-gray-200/50 text-gray-500'}`}>
-                  Aujourd'hui
-                </span>
-              </div>
+            <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-3 z-10 relative">
+              {messages.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-sm text-gray-500">
+                  Dites bonjour ! 👋
+                </div>
+              ) : (
+                messages.map((msg, index) => {
+                  const isMe = msg.sender_id === user?.id
+                  const nextMsg = messages[index + 1]
+                  const isLastInGroup = !nextMsg || nextMsg.sender_id !== msg.sender_id
+                  const timeStr = new Date(msg.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
-              {DUMMY_MESSAGES.map((msg, index) => {
-                const isMe = msg.senderId === 'me'
-                // Tiny logic to group messages from the same sender
-                const nextMsg = DUMMY_MESSAGES[index + 1]
-                const isLastInGroup = !nextMsg || nextMsg.senderId !== msg.senderId
-
-                return (
-                  <div key={msg.id} className={`flex flex-col max-w-[70%] ${isMe ? 'self-end items-end' : 'self-start items-start'} animate-smooth-appear`}>
-                    <div className={`px-5 py-3 text-sm leading-relaxed shadow-sm
-                      ${isMe 
-                        ? `bg-[var(--accent)] text-white ${isLastInGroup ? 'rounded-2xl rounded-br-sm' : 'rounded-2xl'}` 
-                        : isDark 
-                          ? `bg-[#11131A] text-gray-100 border border-gray-800 ${isLastInGroup ? 'rounded-2xl rounded-bl-sm' : 'rounded-2xl'}` 
-                          : `bg-white text-gray-800 border border-gray-100 ${isLastInGroup ? 'rounded-2xl rounded-bl-sm' : 'rounded-2xl'}`
-                      }`}
-                    >
-                      {msg.text}
+                  return (
+                    <div key={msg.id} className={`flex flex-col max-w-[70%] ${isMe ? 'self-end items-end' : 'self-start items-start'} animate-smooth-appear`}>
+                      <div className={`px-5 py-2.5 text-sm leading-relaxed shadow-sm
+                        ${isMe 
+                          ? `bg-[var(--accent)] text-white ${isLastInGroup ? 'rounded-2xl rounded-br-sm' : 'rounded-2xl'}` 
+                          : isDark 
+                            ? `bg-[#11131A] text-gray-100 border border-gray-800 ${isLastInGroup ? 'rounded-2xl rounded-bl-sm' : 'rounded-2xl'}` 
+                            : `bg-white text-gray-800 border border-gray-100 ${isLastInGroup ? 'rounded-2xl rounded-bl-sm' : 'rounded-2xl'}`
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                      {isLastInGroup && (
+                        <span className="text-[10px] font-medium text-gray-400 mt-1 mx-1">
+                          {timeStr}
+                        </span>
+                      )}
                     </div>
-                    {isLastInGroup && (
-                      <span className="text-[10px] font-medium text-gray-400 mt-1.5 mx-1 flex items-center gap-1">
-                        {msg.time}
-                        {isMe && <svg className="w-3 h-3 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
+                  )
+                })
+              )}
+              {/* Invisible element to auto-scroll to */}
+              <div ref={messagesEndRef} />
             </div>
 
-            {/* Floating Input Area */}
             <div className="p-4 z-20">
               <div className={`max-w-4xl mx-auto flex items-end gap-3 p-2 rounded-3xl shadow-lg backdrop-blur-xl border ${isDark ? 'bg-[#11131A]/80 border-gray-800/60' : 'bg-white/80 border-gray-200/60'}`}>
-                
-                {/* Attachment button */}
-                <button className={`p-3 rounded-full transition-colors flex-shrink-0 ${isDark ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-100 text-gray-500'}`}>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
-                </button>
-
                 <textarea 
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                   placeholder="Écrivez un message..." 
-                  className={`flex-1 resize-none h-[44px] max-h-[120px] py-3 text-sm bg-transparent focus:outline-none scrollbar-hide ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); /* send msg logic later */ } }}
+                  className={`flex-1 resize-none h-[44px] max-h-[120px] py-3 pl-4 text-sm bg-transparent focus:outline-none scrollbar-hide ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
                 />
-                
-                {/* Send Button */}
                 <button 
+                  onClick={handleSendMessage}
                   disabled={!messageInput.trim()}
                   className={`h-[44px] w-[44px] rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 ${messageInput.trim() ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)] hover:scale-105' : isDark ? 'bg-gray-800 text-gray-600' : 'bg-gray-200 text-gray-400'}`}
                 >
@@ -197,7 +288,6 @@ export default function Messages() {
             <p className="text-sm text-gray-500 font-medium">Sélectionnez un contact pour commencer à discuter.</p>
           </div>
         )}
-
       </div>
     </div>
   )

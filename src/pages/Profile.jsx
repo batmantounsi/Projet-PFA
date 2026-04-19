@@ -7,7 +7,6 @@ import Navbar from '../components/Navbar'
 import Cropper from 'react-easy-crop'
 import LevelBadge from '../components/LevelBadge'
 
-// Nouveaux composants !
 import ProPostCard from '../components/ProPostCard'
 import PostCard from '../components/PostCard'
 
@@ -65,20 +64,21 @@ export default function Profile() {
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [profileError, setProfileError] = useState('')
 
-  // Feeds State
   const [activeTab, setActiveTab] = useState('posts') 
   const [proPosts, setProPosts] = useState([])
   const [userPosts, setUserPosts] = useState([])
   const [userComments, setUserComments] = useState([])
   const [loadingActivity, setLoadingActivity] = useState(true)
 
-  // Friend System States
   const [friendsTab, setFriendsTab] = useState('all') 
   const [profileFriends, setProfileFriends] = useState([])
   const [currentUserFriendIds, setCurrentUserFriendIds] = useState([])
   const [friendshipStatus, setFriendshipStatus] = useState(null) 
   const [friendshipId, setFriendshipId] = useState(null)
   const [isFriendActionLoading, setIsFriendActionLoading] = useState(false)
+  
+  // 🚨 NEW: Chat Creation State
+  const [isChatLoading, setIsChatLoading] = useState(false)
 
   const isDark = theme === 'dark'
 
@@ -107,7 +107,6 @@ export default function Profile() {
       await fetchFriendData(targetUserId);
       setLoadingProfile(false); 
 
-      // 1. Fetch PRO POSTS
       const { data: proPostsData } = await supabase.from('pro_posts').select('*, profiles!author_id(full_name, username, avatar_url, is_verified, filiere, niveau, selected_badge), pro_votes(user_id, vote_type), pro_comments(id)').or(`author_id.eq.${targetUserId},reposted_by.cs.{${targetUserId}}`).order('created_at', { ascending: false });
       if (proPostsData) {
         const enhancedProData = proPostsData.map(post => ({
@@ -120,11 +119,10 @@ export default function Profile() {
         setProPosts(enhancedProData);
       }
 
-      // 2. Fetch standard Campus posts
       const { data: postsData } = await supabase
         .from('posts')
         .select('*, profiles!author_id(full_name, username, avatar_url, is_verified, filiere, niveau, selected_badge), votes(user_id, vote_type), comments(id)')
-        .or(`author_id.eq.${targetUserId},reposted_by.cs.{${targetUserId}}`) // <-- Modification ici !
+        .or(`author_id.eq.${targetUserId},reposted_by.cs.{${targetUserId}}`) 
         .order('created_at', { ascending: false });
 
       if (postsData) {
@@ -138,7 +136,6 @@ export default function Profile() {
         setUserPosts(enhancedData);
       }
 
-      // 3. Fetch Comments
       const { data: commentsData } = await supabase.from('comments').select('*, posts(title)').eq('author_id', targetUserId).order('created_at', { ascending: false });
       if (commentsData) setUserComments(commentsData);
 
@@ -187,7 +184,25 @@ export default function Profile() {
     setIsFriendActionLoading(false);
   }
 
-  // --- INTERACTIVITY ACTIONS (Passed as Props) ---
+  // 🚨 NEW: Chat Creation Logic
+  const handleStartChat = async () => {
+    if (!dbProfile) return;
+    setIsChatLoading(true);
+    
+    // Sort IDs alphabetically to prevent duplicate (A,B) and (B,A) rooms
+    const [user1, user2] = [user.id, dbProfile.id].sort();
+
+    // Try to insert. If it exists, Supabase throws a silent unique constraint error which we can ignore
+    await supabase.from('direct_chats').insert({
+      user1_id: user1,
+      user2_id: user2
+    });
+
+    setIsChatLoading(false);
+    navigate('/messages');
+  }
+
+  // --- INTERACTIVITY ACTIONS ---
   const handleVotePro = async (postId, currentVote, voteValue) => {
     setProPosts(currentPosts => currentPosts.map(post => {
       if (post.id !== postId) return post;
@@ -212,6 +227,7 @@ export default function Profile() {
     setProPosts(currentPosts => currentPosts.map(p => { if (p.id === postId) return { ...p, reposted_by: newReposters, isReposted: !isCurrentlyReposted, repostCount: newReposters.length }; return p; }));
     await supabase.rpc('toggle_repost', { p_post_id: postId, p_user_id: user.id });
   }
+  
   const handleRepostStandard = async (postId) => {
     const post = userPosts.find(p => p.id === postId)
     if (!post) return
@@ -254,7 +270,6 @@ export default function Profile() {
     await supabase.from('posts').delete().eq('id', postId);
   }
 
-  // --- PROFILE EDITING ACTIONS ---
   const handleSaveProfile = async (e) => {
     e.preventDefault()
     setIsSavingProfile(true)
@@ -478,6 +493,21 @@ export default function Profile() {
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
+                    
+                    {/* 🚨 NEW: MESSAGE BUTTON */}
+                    <button 
+                      onClick={handleStartChat} 
+                      disabled={isChatLoading}
+                      className={`group flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all active:scale-95 border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white ${isDark ? 'bg-transparent' : 'bg-transparent'}`}
+                    >
+                      {isChatLoading ? (
+                        <div className="w-4 h-4 border-2 border-[var(--accent)] group-hover:border-white border-t-transparent rounded-full animate-spin"></div>
+                      ) : (
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+                      )}
+                      Message
+                    </button>
+
                     {friendshipStatus === 'friends' && (
                        <button disabled={isFriendActionLoading} onClick={() => handleFriendAction('unfriend')} className={`group flex items-center justify-center w-[120px] px-4 py-2 rounded-xl text-sm font-bold transition-all active:scale-95 border ${isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-500' : 'bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-red-50 hover:border-red-200 hover:text-red-600'}`}>
                          <span className="group-hover:hidden">✓ Amis</span>
