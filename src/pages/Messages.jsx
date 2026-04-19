@@ -15,14 +15,17 @@ export default function Messages() {
   const [messageInput, setMessageInput] = useState('')
   const [loading, setLoading] = useState(true)
 
+  // 🚨 NOUVEAU: États pour l'indicateur de frappe
+  const [isOtherTyping, setIsOtherTyping] = useState(false)
+  const typingTimeoutRef = useRef(null)
+  const channelRef = useRef(null) // Pour garder accès au WebSocket et envoyer des events
   const messagesEndRef = useRef(null)
 
-  // 1. Fetch all conversations for the current user
+  // 1. Fetch all conversations AND unread counts
   useEffect(() => {
     if (!user) return
 
     const fetchChats = async () => {
-      // Get all chats where I am user1 or user2
       const { data: chatsData, error: chatsError } = await supabase
         .from('direct_chats')
         .select('*')
@@ -34,16 +37,26 @@ export default function Messages() {
         return
       }
 
-      // Figure out the IDs of the people we are chatting with
       const otherUserIds = chatsData.map(c => c.user1_id === user.id ? c.user2_id : c.user1_id)
+      const chatIds = chatsData.map(c => c.id)
 
-      // Fetch their profiles
       const { data: profilesData } = await supabase
         .from('profiles')
         .select('id, full_name, username, avatar_url')
         .in('id', otherUserIds)
 
-      // Merge the chat data with the profile data
+      const { data: unreadData } = await supabase
+        .from('direct_messages')
+        .select('chat_id')
+        .in('chat_id', chatIds)
+        .neq('sender_id', user.id)
+        .eq('is_read', false)
+
+      const unreadCounts = unreadData?.reduce((acc, msg) => {
+        acc[msg.chat_id] = (acc[msg.chat_id] || 0) + 1;
+        return acc;
+      }, {}) || {};
+
       const formattedChats = chatsData.map(chat => {
         const otherUserId = chat.user1_id === user.id ? chat.user2_id : chat.user1_id
         const otherProfile = profilesData?.find(p => p.id === otherUserId) || {}
@@ -56,7 +69,7 @@ export default function Messages() {
           avatar: otherProfile.avatar_url,
           lastMessage: chat.last_message || 'Nouvelle discussion',
           time: new Date(chat.last_message_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-          unread: 0 // We will implement unread counts later
+          unread: unreadCounts[chat.id] || 0
         }
       })
 
@@ -67,9 +80,11 @@ export default function Messages() {
     fetchChats()
   }, [user])
 
-  // 2. Fetch messages when a chat is selected AND listen for Realtime updates
+  // 2. Fetch messages AND Mark as Read AND Listen to Typing events
   useEffect(() => {
     if (!activeChat) return
+
+    setIsOtherTyping(false) // Reset state when changing chats
 
     const fetchMessages = async () => {
       const { data, error } = await supabase
@@ -79,32 +94,92 @@ export default function Messages() {
         .order('created_at', { ascending: true })
 
       if (!error && data) setMessages(data)
+
+      if (activeChat.unread > 0) {
+        await supabase.from('direct_messages').update({ is_read: true })
+          .eq('chat_id', activeChat.id)
+          .neq('sender_id', user.id)
+          .eq('is_read', false)
+
+        setChats(prevChats => prevChats.map(c => 
+          c.id === activeChat.id ? { ...c, unread: 0 } : c
+        ))
+      }
     }
 
     fetchMessages()
 
-    // Subscribe to new messages in this specific chat
-    const subscription = supabase.channel(`chat_${activeChat.id}`)
+    // 🚨 INIT WEBSOCKET
+    const channel = supabase.channel(`chat_${activeChat.id}`)
+      
+      // Écouter la base de données (Messages)
       .on('postgres_changes', { 
-        event: 'INSERT', 
+        event: '*', 
         schema: 'public', 
         table: 'direct_messages',
         filter: `chat_id=eq.${activeChat.id}`
-      }, (payload) => {
-        setMessages(prev => [...prev, payload.new])
+      }, async (payload) => {
+        if (payload.eventType === 'INSERT') {
+          const newMsg = payload.new
+          setMessages(prev => [...prev, newMsg])
+          if (newMsg.sender_id !== user.id) {
+            await supabase.from('direct_messages').update({ is_read: true }).eq('id', newMsg.id)
+            setIsOtherTyping(false) // S'il envoie le msg, il a fini de taper
+          }
+        } 
+        else if (payload.eventType === 'UPDATE') {
+          setMessages(prev => prev.map(msg => msg.id === payload.new.id ? payload.new : msg))
+        }
+      })
+      
+      // 🚨 NOUVEAU: Écouter les événements "Broadcast" (En train d'écrire)
+      .on('broadcast', { event: 'typing' }, (payload) => {
+        if (payload.payload.userId !== user.id) {
+          setIsOtherTyping(payload.payload.isTyping)
+        }
       })
       .subscribe()
 
-    return () => supabase.removeChannel(subscription)
+    channelRef.current = channel // Sauvegarder la réf pour l'utiliser lors de la frappe
+
+    return () => {
+      supabase.removeChannel(channel)
+      channelRef.current = null
+    }
   }, [activeChat])
 
-  // Auto-scroll to bottom WHENEVER the messages array changes
+  // Auto-scroll
   useEffect(() => {
     if (messagesEndRef.current) {
-      // Using 'auto' makes it instantly snap to the bottom on load, avoiding that weird sliding effect
       messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' })
     }
-  }, [messages])
+  }, [messages, isOtherTyping]) // Scroll aussi quand les bulles de frappe apparaissent !
+
+  // 🚨 NOUVEAU: Logique de frappe
+  const handleTyping = (e) => {
+    setMessageInput(e.target.value)
+
+    if (!channelRef.current || !activeChat) return
+
+    // 1. On dit à l'autre "Je tape !"
+    channelRef.current.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: user.id, isTyping: true }
+    })
+
+    // 2. On nettoie l'ancien chrono
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+
+    // 3. On crée un chrono : Si on ne tape rien pendant 2 secondes, on dit "J'ai arrêté"
+    typingTimeoutRef.current = setTimeout(() => {
+      channelRef.current.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { userId: user.id, isTyping: false }
+      })
+    }, 2000)
+  }
 
   // 3. Send a new message
   const handleSendMessage = async (e) => {
@@ -112,7 +187,17 @@ export default function Messages() {
     if (!messageInput.trim() || !activeChat) return
 
     const textToSend = messageInput.trim()
-    setMessageInput('') // Clear input immediately for snappy UI feel
+    setMessageInput('') 
+
+    // Dire immédiatement qu'on ne tape plus
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+    if (channelRef.current) {
+      channelRef.current.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { userId: user.id, isTyping: false }
+      })
+    }
 
     // Insert message
     await supabase.from('direct_messages').insert({
@@ -127,17 +212,14 @@ export default function Messages() {
       last_message_time: new Date().toISOString()
     }).eq('id', activeChat.id)
 
-    // Update the local sidebar instantly
     setChats(prevChats => {
       const updated = prevChats.map(c => 
         c.id === activeChat.id 
           ? { ...c, lastMessage: textToSend, time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }
           : c
       )
-      // Move this chat to the top
       return updated.sort((a, b) => a.id === activeChat.id ? -1 : b.id === activeChat.id ? 1 : 0)
     })
-
   }
 
   return (
@@ -198,6 +280,11 @@ export default function Messages() {
                         <p className={`text-xs truncate pr-2 ${contact.unread > 0 ? 'font-bold text-[var(--accent)]' : 'text-gray-500 dark:text-gray-400 font-medium'}`}>
                           {contact.lastMessage}
                         </p>
+                        {contact.unread > 0 && (
+                          <span className="bg-[var(--accent)] text-white text-[10px] font-black px-2 py-0.5 rounded-full flex-shrink-0 shadow-sm shadow-[var(--accent-glow)]">
+                            {contact.unread > 9 ? '9+' : contact.unread}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -247,23 +334,44 @@ export default function Messages() {
                         {msg.content}
                       </div>
                       {isLastInGroup && (
-                        <span className="text-[10px] font-medium text-gray-400 mt-1 mx-1">
+                        <span className="text-[10px] font-medium text-gray-400 mt-1 mx-1 flex items-center gap-1">
                           {timeStr}
+                          {isMe && (
+                            <svg className={`w-3 h-3 ${msg.is_read ? 'text-[var(--accent)]' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d={msg.is_read ? "M5 13l4 4L19 7 M5 18l4 4L19 12" : "M5 13l4 4L19 7"} />
+                            </svg>
+                          )}
                         </span>
                       )}
                     </div>
                   )
                 })
               )}
-              {/* Invisible element to auto-scroll to */}
+              
+              {/* 🚨 THE TYPING INDICATOR UI */}
+              {isOtherTyping && (
+                <div className="flex items-end gap-2 text-gray-500 mt-2 animate-smooth-appear self-start">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] overflow-hidden ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-gray-100 text-[var(--accent)]'}`}>
+                    {activeChat.avatar ? <img src={activeChat.avatar} className="w-full h-full object-cover" /> : activeChat.name.charAt(0)}
+                  </div>
+                  <div className={`px-4 py-3 rounded-2xl rounded-bl-sm flex items-center gap-1.5 shadow-sm ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-100'}`}>
+                    <span className="w-1.5 h-1.5 bg-gray-400/80 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                    <span className="w-1.5 h-1.5 bg-gray-400/80 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                    <span className="w-1.5 h-1.5 bg-gray-400/80 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                  </div>
+                </div>
+              )}
+
               <div ref={messagesEndRef} />
             </div>
 
             <div className="p-4 z-20">
               <div className={`max-w-4xl mx-auto flex items-end gap-3 p-2 rounded-3xl shadow-lg backdrop-blur-xl border ${isDark ? 'bg-[#11131A]/80 border-gray-800/60' : 'bg-white/80 border-gray-200/60'}`}>
+                
+                {/* 🚨 REMPLACER le onChange par notre nouvelle fonction handleTyping */}
                 <textarea 
                   value={messageInput}
-                  onChange={(e) => setMessageInput(e.target.value)}
+                  onChange={handleTyping} 
                   placeholder="Écrivez un message..." 
                   className={`flex-1 resize-none h-[44px] max-h-[120px] py-3 pl-4 text-sm bg-transparent focus:outline-none scrollbar-hide ${isDark ? 'text-white placeholder-gray-500' : 'text-gray-900 placeholder-gray-400'}`}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}

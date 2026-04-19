@@ -36,6 +36,9 @@ export default function Navbar() {
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [showNotifMenu, setShowNotifMenu] = useState(false)
+
+  // 🚨 NOUVEAU: Compteur global de messages non lus
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0)
   
   const searchContainerRef = useRef(null)
   const profileMenuRef = useRef(null)
@@ -49,6 +52,7 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path
 
+  // 1. Fetch System Notifications
   useEffect(() => {
     if (!user) return;
     
@@ -76,6 +80,40 @@ export default function Navbar() {
 
     return () => supabase.removeChannel(sub)
   }, [user])
+
+  // 🚨 NOUVEAU : Fetch des Messages Non Lus (Chat)
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchUnreadMessages = async () => {
+      // Étape 1 : Récupérer les IDs des chats de l'utilisateur
+      const { data: userChats } = await supabase.from('direct_chats').select('id').or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`);
+      if (!userChats || userChats.length === 0) return;
+
+      const chatIds = userChats.map(c => c.id);
+
+      // Étape 2 : Compter les messages non lus dans ces chats, envoyés par l'autre personne
+      const { count } = await supabase
+        .from('direct_messages')
+        .select('*', { count: 'exact', head: true })
+        .in('chat_id', chatIds)
+        .neq('sender_id', user.id)
+        .eq('is_read', false);
+
+      setUnreadMsgCount(count || 0);
+    }
+
+    fetchUnreadMessages();
+
+    // S'abonner aux changements de messages pour mettre à jour la pastille en direct
+    const msgSub = supabase.channel('navbar_messages')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => {
+        fetchUnreadMessages();
+      })
+      .subscribe();
+
+    return () => supabase.removeChannel(msgSub);
+  }, [user, location.pathname]); // On rafraîchit la pastille si l'utilisateur change de page (ex: sort de Messages.jsx)
 
   useEffect(() => {
     if (!searchQuery.trim()) { setSearchResults([]); setShowDropdown(false); return; }
@@ -120,7 +158,6 @@ export default function Navbar() {
       <TitleBar /> 
       
       <nav className={`w-full backdrop-blur-md border-b transition-colors duration-200 ${isDark ? 'border-gray-800 bg-[#07090F]/80' : 'border-gray-200 bg-white/80'}`}>
-        {/* CHANGED: Removed max-w-6xl mx-auto to let the navbar span the full width */}
         <div className="w-full px-4 sm:px-8 py-3 flex justify-between items-center gap-4">
           
           {/* LEFT: Logo & Nav Links */}
@@ -179,11 +216,14 @@ export default function Navbar() {
               {isDark ? <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg> : <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>}
             </button>
 
-            {/* MESSAGES ICON */}
+            {/* MESSAGES ICON avec pastille dynamique */}
             <Link to="/messages" className={`p-2 rounded-full transition-colors relative flex items-center justify-center ${isDark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-600'}`} title="Messages">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-              {/* Fake unread badge for now, we'll connect this to DB later */}
-              <span className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[var(--accent)] rounded-full border-2 ${isDark ? 'border-[#07090F]' : 'border-white'}`}></span>
+              {unreadMsgCount > 0 && (
+                <span className={`absolute top-1 right-0.5 w-4 h-4 flex items-center justify-center text-[10px] font-bold text-white bg-[var(--accent)] rounded-full shadow-sm`}>
+                  {unreadMsgCount > 9 ? '9+' : unreadMsgCount}
+                </span>
+              )}
             </Link>
 
             {/* NOTIFICATION BELL */}
