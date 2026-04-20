@@ -37,7 +37,7 @@ const VerifiedBadge = ({ className = "w-3.5 h-3.5 inline-block ml-1 text-[var(--
 
 // --- 2. HIGH-FIDELITY UI MOCKUPS ---
 const RealTitleBar = () => (
-  <div className="h-8 shrink-0 flex justify-between items-center select-none w-full bg-[#0B0E14] text-gray-400 border-b border-white/5 rounded-t-[1.5rem] sm:rounded-t-[2rem] relative z-20">
+  <div className="h-8 shrink-0 flex justify-between items-center select-none w-full bg-[#0B0E14] text-gray-400 border-b border-white/5 rounded-t-[1.25rem] sm:rounded-t-[2rem] relative z-20">
     <div className="flex items-center gap-2 pl-4">
       <div className="w-3.5 h-3.5 rounded-[4px] bg-[var(--accent)] text-white flex items-center justify-center text-[7px] font-black">U</div>
       <span className="text-[10px] font-bold font-syne tracking-widest uppercase opacity-80 mt-0.5">UniPlatform</span>
@@ -115,16 +115,22 @@ export default function Home() {
     e.preventDefault()
     if (isDownloading) return
     setIsDownloading(true)
-    setDownloadMsg("Génération de l'exécutable...")
+    setDownloadMsg("Génération du lien sécurisé...")
     
     setTimeout(() => {
       setDownloadMsg("Téléchargement...")
+      
+      // 🚨 Remplace l'ID par celui de ton fichier Google Drive
+      const fileId = '17nQSs7I4vpRdpJ9ES35Eb16Tsw-ENKl2'
+      
+      // Cette URL magique force le téléchargement direct sans passer par l'UI de Google !
+      window.location.href = `https://www.dropbox.com/scl/fi/dewgck2zg7pyqc6wp88yv/UniPlatform-Setup-1.1.1.exe?rlkey=4pedr0s7i5rs11mo5xl6xami1&st=c97k3pr7&dl=1`
+      
       setTimeout(() => {
         setIsDownloading(false)
         setDownloadMsg("Télécharger l'App")
-        alert("🎓 Note de Présentation : En production, ce bouton téléchargera 'UniPlatform-Setup.exe' directement depuis le Storage Supabase sécurisé. 🚀")
       }, 1500)
-    }, 1500)
+    }, 1500) // Petit délai artificiel de 1.5s pour faire "travailler" le bouton
   }
 
   // --- Refs de Défilement (Scroll) ---
@@ -133,18 +139,19 @@ export default function Home() {
   const parallaxRef = useRef(null)
   const architectureRef = useRef(null)
 
-  // 🚨 HOOKS HERO : LE FIX DÉFINITIF POUR LE LAPTOP
+  // Hooks Hero
   const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
   
-  // On mappe l'animation uniquement sur la première moitié du scroll (0 à 0.5) 
-  // pour que l'animation finisse *avant* que la section ne défile hors de l'écran !
   const textOpacity = useTransform(heroScroll, [0, 0.3], [1, 0])
   const textY = useTransform(heroScroll, [0, 0.3], ['0vh', '-10vh'])
   
-  // Le PC rétrécit, s'incline, et remonte vers le centre de l'écran de manière fluide.
-  const heroScale = useTransform(heroScroll, [0, 0.4], [1.1, 0.85])
-  const heroRotateX = useTransform(heroScroll, [0, 0.4], [0, 20]) 
-  const heroY = useTransform(heroScroll, [0, 0.4], ['20vh', '0vh']) 
+  const heroScale = useTransform(heroScroll, [0, 0.5], [1.1, 0.85])
+  const heroRotateX = useTransform(heroScroll, [0, 0.5], [0, 22]) 
+  const heroY = useTransform(heroScroll, [0, 0.5], ['25vh', '5vh']) 
+  
+  const heroOpacity = useTransform(heroScroll, [0.6, 0.9], [1, 0]) 
+  const heroBlur = useTransform(heroScroll, v => `blur(${v > 0.6 ? (v - 0.6) * 40 : 0}px)`)
+  const heroOverlay = useTransform(heroScroll, [0, 0.8], [0, 0.8])
 
   // Hooks Scroll Horizontal
   const { scrollYProgress: horizScroll } = useScroll({ target: horizontalRef, offset: ["start start", "end end"] })
@@ -156,18 +163,20 @@ export default function Home() {
   const yMedium = useTransform(parallaxScroll, [0, 1], [100, -400])
   const ySlow = useTransform(parallaxScroll, [0, 1], [50, -200])
 
-  // Hooks Architecture 3D
-  const { scrollYProgress: archScroll } = useScroll({ target: architectureRef, offset: ['start center', 'end center'] })
-  const layer1Z = useTransform(archScroll, [0, 1], [0, -250])
-  const layer2Z = useTransform(archScroll, [0, 1], [0, 50])
-  const layer3Z = useTransform(archScroll, [0, 1], [0, 350])
-  const layer3Y = useTransform(archScroll, [0, 1], [0, -80])
-  const layer3X = useTransform(archScroll, [0, 1], [0, -40])
+  // 🚨 Hooks Architecture 3D (CORRIGÉS ICI)
+  const { scrollYProgress: archScroll } = useScroll({ target: architectureRef, offset: ['start end', 'end start'] })
+  
+  // Remplacement de layer1Z par archLayer1Z, etc.
+  const archLayer1Z = useTransform(archScroll, [0.3, 0.6], [0, -350])
+  const archLayer2Z = useTransform(archScroll, [0.3, 0.6], [0, 0])
+  const archLayer3Z = useTransform(archScroll, [0.3, 0.6], [0, 350])
+  const archLayer3Y = useTransform(archScroll, [0.3, 0.6], [0, -100])
+  const archLayer3X = useTransform(archScroll, [0.3, 0.6], [0, -80])
   const archTextOpacity = useTransform(archScroll, [0.3, 0.6], [0, 1])
 
   return (
     <ReactLenis root options={{ lerp: 0.05, smoothWheel: true }}>
-      <div className="bg-[#030407] text-white min-h-screen selection:bg-[var(--accent)] selection:text-white font-sans relative">
+      <div className="bg-[#030407] text-white min-h-screen selection:bg-[var(--accent)] selection:text-white font-sans relative overflow-clip">
         
         {/* Grille de fond */}
         <div className="fixed inset-0 z-0 opacity-[0.12] pointer-events-none bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_80%_80%_at_50%_50%,#000_20%,transparent_100%)]"></div>
@@ -195,16 +204,16 @@ export default function Home() {
           </div>
         </nav>
 
-        {/* --- 1. HERO CINEMATIQUE (LE MOCKUP 3D RÉPARÉ) --- */}
-        <section ref={heroRef} className="relative h-[200vh] w-full z-10 bg-[#030407]">
-          {/* L'overflow-hidden est ICI pour couper le bas du PC de manière nette ! */}
-          <div className="sticky top-0 h-screen w-full flex flex-col items-center justify-center perspective-[2000px] overflow-hidden">
+        {/* --- 1. HERO CINEMATIQUE --- */}
+        <section ref={heroRef} className="relative h-[250vh] w-full z-10 bg-[#030407]">
+          <div className="sticky top-0 h-screen w-full flex flex-col items-center justify-center perspective-[2000px]">
             
-            <div className="absolute top-1/4 left-[10%] w-[60vw] h-[60vw] max-w-[800px] bg-[var(--accent)]/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_8s_infinite] pointer-events-none" />
-            <div className="absolute bottom-1/4 right-[10%] w-[50vw] h-[50vw] max-w-[700px] bg-purple-600/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_10s_infinite] pointer-events-none" />
+            <motion.div style={{ opacity: heroOpacity }} className="absolute inset-0 pointer-events-none">
+              <div className="absolute top-1/4 left-[10%] w-[60vw] h-[60vw] max-w-[800px] bg-[var(--accent)]/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_8s_infinite]" />
+              <div className="absolute bottom-1/4 right-[10%] w-[50vw] h-[50vw] max-w-[700px] bg-purple-600/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_10s_infinite]" />
+            </motion.div>
 
-            {/* Le texte disparaît au scroll */}
-            <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute top-[20%] z-20 flex flex-col items-center text-center px-4 pointer-events-none">
+            <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute z-20 flex flex-col items-center text-center px-4 pointer-events-none mt-[-20vh] sm:mt-[-30vh]">
               <div className="px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] text-[9px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-6 sm:mb-8 backdrop-blur-md flex items-center gap-2 shadow-[0_0_20px_var(--accent-glow)]">
                 <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] animate-pulse"></span> Projet de Fin d'Études • FSM 2026
               </div>
@@ -216,11 +225,13 @@ export default function Home() {
               </h1>
             </motion.div>
 
-            {/* LE MOCKUP PC : Il rétrécit, monte et s'incline. */}
+            {/* LE MOCKUP PC */}
             <motion.div 
-              style={{ scale: heroScale, y: heroY, rotateX: heroRotateX, transformOrigin: "center center" }}
-              className="absolute z-10 w-[95vw] max-w-5xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/10"
+              style={{ scale: heroScale, y: heroY, rotateX: heroRotateX, opacity: heroOpacity, filter: heroBlur, transformOrigin: "50% 50%" }}
+              className="absolute z-10 w-[95vw] max-w-6xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/5"
             >
+              <motion.div style={{ opacity: heroOverlay }} className="absolute inset-0 bg-black z-50 pointer-events-none rounded-t-[1.5rem] sm:rounded-t-[2.5rem]"></motion.div>
+              
               <RealTitleBar />
               <RealNavbar />
               
@@ -245,7 +256,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* --- HORIZONTAL SCROLL TIMELINE --- */}
+        {/* --- SCROLL HORIZONTAL TIMELINE --- */}
         <section ref={horizontalRef} className="relative h-[400vh] w-full bg-[#020203] z-20 border-t border-white/5">
           <div className="sticky top-0 h-screen w-full flex items-center overflow-hidden">
             <motion.div style={{ x: xTransform }} className="flex w-[400vw] h-full items-center">
@@ -353,7 +364,7 @@ export default function Home() {
           </motion.div>
         </section>
 
-        {/* --- EXPLODING ARCHITECTURE --- */}
+        {/* --- EXPLODING ARCHITECTURE (FIXÉ) --- */}
         <section ref={architectureRef} className="py-40 sm:py-64 px-4 sm:px-6 relative z-20 border-b border-white/5 bg-gradient-to-b from-[#030407] to-[#0A0D14]">
            <FadeIn>
               <div className="text-center mb-32 max-w-4xl mx-auto">
@@ -369,8 +380,8 @@ export default function Home() {
               
               {/* Layer 1: Supabase */}
               <motion.div 
-                style={{ rotateX: 30, rotateY: -20, z: layer1Z }}
-                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#07090F] rounded-[1.5rem] sm:rounded-[3rem] border border-white/5 shadow-2xl flex flex-col items-center justify-center border-b-4 border-b-green-500/20"
+                style={{ rotateX: 30, rotateY: -20, z: archLayer1Z }}
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#07090F] rounded-[1.5rem] sm:rounded-[3rem] border border-white/5 shadow-2xl flex flex-col items-center justify-center border-b-4 border-b-green-500/20 transform-gpu preserve-3d"
               >
                  <span className="text-3xl sm:text-[90px] opacity-[0.05] font-black font-syne tracking-widest pointer-events-none">SUPABASE</span>
                  <motion.p style={{ opacity: archTextOpacity }} className="text-green-500/50 font-mono text-[10px] sm:text-sm mt-6 sm:mt-12 pointer-events-none">PostgreSQL • Row Level Security</motion.p>
@@ -378,8 +389,8 @@ export default function Home() {
 
               {/* Layer 2: React */}
               <motion.div 
-                style={{ rotateX: 30, rotateY: -20, z: layer2Z }}
-                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#0A0D14]/90 backdrop-blur-xl rounded-[1.25rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col p-4 sm:p-8 pointer-events-none"
+                style={{ rotateX: 30, rotateY: -20, z: archLayer2Z }}
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#0A0D14]/90 backdrop-blur-xl rounded-[1.25rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col p-4 sm:p-8 pointer-events-none transform-gpu preserve-3d"
               >
                  <div className="h-6 sm:h-10 border-b border-white/5 w-full mb-4 sm:mb-8"></div>
                  <div className="flex gap-4 sm:gap-8 h-full">
@@ -391,8 +402,8 @@ export default function Home() {
 
               {/* Layer 3: Electron */}
               <motion.div 
-                style={{ rotateX: 30, rotateY: -20, z: layer3Z, x: layer3X, y: layer3Y }}
-                className="absolute top-1/4 right-0 sm:right-10 w-[240px] sm:w-[450px] bg-white/5 backdrop-blur-3xl rounded-xl sm:rounded-[2rem] border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.9)] p-4 sm:p-8 border-t-2 sm:border-t-4 border-t-[var(--accent)] pointer-events-none"
+                style={{ rotateX: 30, rotateY: -20, z: archLayer3Z, x: archLayer3X, y: archLayer3Y }}
+                className="absolute top-1/4 right-0 sm:right-10 w-[240px] sm:w-[450px] bg-white/5 backdrop-blur-3xl rounded-xl sm:rounded-[2rem] border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.9)] p-4 sm:p-8 border-t-2 sm:border-t-4 border-t-[var(--accent)] pointer-events-none transform-gpu preserve-3d"
               >
                  <div className="flex items-center gap-3 sm:gap-6 mb-4 sm:mb-8">
                     <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-[0_0_20px_var(--accent-glow)] flex-shrink-0">
@@ -400,7 +411,7 @@ export default function Home() {
                     </div>
                     <div>
                        <h4 className="text-[10px] sm:text-lg font-bold text-white mb-0.5 sm:mb-1">Auto-Updater .blockmap</h4>
-                       <p className="text-[8px] sm:text-xs font-bold text-[var(--accent)]">Téléchargement Delta en tâche de fond...</p>
+                       <p className="text-[8px] sm:text-xs font-bold text-[var(--accent)]">Téléchargement Delta...</p>
                     </div>
                  </div>
                  <div className="h-1.5 sm:h-3 w-full bg-black/50 rounded-full overflow-hidden">
