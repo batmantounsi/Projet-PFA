@@ -1,0 +1,515 @@
+import { useRef, useState } from 'react'
+import { motion, useScroll, useTransform } from 'framer-motion'
+import { ReactLenis } from 'lenis/react'
+import 'lenis/dist/lenis.css'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { supabase } from '../supabaseClient'
+
+// --- 1. COMPOSANTS D'ANIMATION & UTILITAIRES ---
+const FadeIn = ({ children, delay = 0, yOffset = 40 }) => (
+  <motion.div
+    initial={{ opacity: 0, y: yOffset }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, margin: "-50px" }}
+    transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
+    className="h-full relative"
+  >
+    {children}
+  </motion.div>
+)
+
+const TechNode = ({ icon, title, subtitle, desc, delay }) => (
+  <FadeIn delay={delay}>
+    <div className="relative group p-8 rounded-[2rem] border border-white/5 bg-[#0A0D14]/80 backdrop-blur-xl hover:bg-white/[0.04] transition-all duration-700 overflow-hidden flex flex-col items-center text-center h-full shadow-2xl hover:-translate-y-2">
+      <div className="absolute inset-0 bg-gradient-to-b from-[var(--accent)]/0 to-[var(--accent)]/10 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none"></div>
+      <div className="text-5xl mb-5 relative z-10 filter grayscale-[30%] group-hover:grayscale-0 group-hover:scale-110 group-hover:-translate-y-1 transition-all duration-500 drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] group-hover:drop-shadow-[0_0_25px_var(--accent-glow)]">{icon}</div>
+      <h4 className="text-xl font-bold font-syne text-white relative z-10 group-hover:text-[var(--accent)] transition-colors">{title}</h4>
+      <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent)] mt-1 mb-4 relative z-10">{subtitle}</span>
+      <p className="text-sm font-medium text-gray-400 relative z-10 leading-relaxed">{desc}</p>
+    </div>
+  </FadeIn>
+)
+
+const VerifiedBadge = ({ className = "w-3.5 h-3.5 inline-block ml-1 text-[var(--accent)]" }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+)
+
+// --- 2. HIGH-FIDELITY UI MOCKUPS ---
+const RealTitleBar = () => (
+  <div className="h-8 shrink-0 flex justify-between items-center select-none w-full bg-[#0B0E14] text-gray-400 border-b border-white/5 rounded-t-[1.5rem] sm:rounded-t-[2rem] relative z-20">
+    <div className="flex items-center gap-2 pl-4">
+      <div className="w-3.5 h-3.5 rounded-[4px] bg-[var(--accent)] text-white flex items-center justify-center text-[7px] font-black">U</div>
+      <span className="text-[10px] font-bold font-syne tracking-widest uppercase opacity-80 mt-0.5">UniPlatform</span>
+    </div>
+    <div className="flex h-full">
+      <div className="px-4 h-full flex items-center justify-center opacity-50"><svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M20 14H4v-2h16v2z"/></svg></div>
+      <div className="px-4 h-full flex items-center justify-center opacity-50"><svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1" ry="1"/></svg></div>
+      <div className="px-4 h-full flex items-center justify-center opacity-50"><svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg></div>
+    </div>
+  </div>
+)
+
+const RealNavbar = () => (
+  <div className="w-full shrink-0 px-6 py-2.5 flex justify-between items-center gap-4 bg-[#07090F]/90 border-b border-white/5 backdrop-blur-xl relative z-20">
+    <div className="flex items-center gap-6 flex-1">
+      <h1 className="text-lg font-bold font-syne tracking-wide text-[var(--accent)]">UniPlatform</h1>
+      <div className="hidden sm:flex items-center gap-6">
+        <span className="font-bold border-b-2 border-[var(--accent)] pb-1 text-[var(--accent)] text-sm mt-1">Feed</span>
+        <span className="font-medium text-sm opacity-60 text-white mt-1">Freelance</span>
+      </div>
+    </div>
+    <div className="flex-1 max-w-sm hidden md:block relative">
+      <div className="absolute inset-y-0 left-0 pl-3 flex items-center"><svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg></div>
+      <div className="w-full pl-9 pr-4 py-2 rounded-full border text-xs bg-[#11131A] border-gray-800 text-gray-500">Rechercher...</div>
+    </div>
+    <div className="flex gap-4 items-center flex-1 justify-end">
+      <div className="w-8 h-8 rounded-full bg-gray-800/50 hidden sm:flex items-center justify-center text-gray-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg></div>
+      <div className="w-8 h-8 rounded-full bg-gray-800/50 hidden sm:flex items-center justify-center text-gray-400 relative"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg><span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-[#07090F]"></span></div>
+      <img src="/aziz.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-8 h-8 rounded-full border-2 border-transparent object-cover" alt="Profile" />
+    </div>
+  </div>
+)
+
+const RealFeedContent = () => (
+  <div className="flex-1 w-full max-w-2xl mx-auto py-6 px-4 flex flex-col gap-6 overflow-hidden relative z-20">
+    <div className="rounded-3xl shrink-0 border bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)] p-5">
+       <div className="text-gray-500 text-sm sm:text-base font-medium mb-4">Partage une question, un cours, ou une idée...</div>
+       <div className="flex justify-between items-center">
+         <div className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--accent-dim)] text-[var(--accent)] flex items-center gap-2">
+           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> Photo/PDF
+         </div>
+         <div className="bg-[var(--accent)] text-white px-5 py-2 rounded-full text-sm font-bold opacity-50">Publier</div>
+       </div>
+    </div>
+    <article className="rounded-[1.5rem] shrink-0 border bg-[#11131A] border-gray-800/60 p-5 shadow-lg relative">
+      <div className="flex items-start gap-4">
+        <img src="/malek.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover border border-gray-700 bg-gray-800" alt="Malek" />
+        <div>
+          <div className="font-bold text-sm sm:text-[15px] text-white flex items-center gap-1">Malek B. <VerifiedBadge /></div>
+          <p className="text-[10px] sm:text-xs mt-0.5 text-gray-400">Ingénierie Logicielle (FSM)</p>
+          <div className="text-[9px] sm:text-[10px] flex items-center gap-1 mt-1 font-medium text-gray-500">À l'instant • <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg></div>
+        </div>
+      </div>
+      <div className="mt-4">
+        <h3 className="text-base sm:text-lg font-bold font-syne mb-2 text-white leading-tight">V1.1.0 Déployée ! 🔥</h3>
+        <p className="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">L'Auto-Updater Delta fonctionne à merveille. Le client Desktop télécharge désormais uniquement les octets modifiés en tâche de fond. Le campus n'a jamais été aussi rapide.</p>
+      </div>
+      <div className="pt-2 border-t border-gray-800/60 flex justify-between items-center">
+         <div className="flex-1 flex justify-center items-center gap-2 py-2 text-emerald-500 bg-emerald-500/10 rounded-xl text-xs font-bold"><svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg> 124</div>
+         <div className="flex-1 flex justify-center items-center gap-2 py-2 text-gray-400 rounded-xl text-xs font-bold"><svg className="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg> <span className="hidden sm:inline">Commenter</span> (12)</div>
+      </div>
+    </article>
+  </div>
+)
+
+// --- 3. LE COMPOSANT PAGE PRINCIPAL ---
+export default function Home() {
+  const { user } = useAuth()
+
+  // --- LOGIQUE TÉLÉCHARGEMENT SÉCURISÉ ---
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [downloadMsg, setDownloadMsg] = useState("Télécharger l'App")
+
+  const handleDownload = (e) => {
+    e.preventDefault()
+    if (isDownloading) return
+    setIsDownloading(true)
+    setDownloadMsg("Génération de l'exécutable...")
+    
+    setTimeout(() => {
+      setDownloadMsg("Téléchargement...")
+      setTimeout(() => {
+        setIsDownloading(false)
+        setDownloadMsg("Télécharger l'App")
+        alert("🎓 Note de Présentation : En production, ce bouton téléchargera 'UniPlatform-Setup.exe' directement depuis le Storage Supabase sécurisé. 🚀")
+      }, 1500)
+    }, 1500)
+  }
+
+  // --- Refs de Défilement (Scroll) ---
+  const heroRef = useRef(null)
+  const horizontalRef = useRef(null)
+  const parallaxRef = useRef(null)
+  const architectureRef = useRef(null)
+
+  // 🚨 HOOKS HERO : LE FIX DÉFINITIF POUR LE LAPTOP
+  const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
+  
+  // On mappe l'animation uniquement sur la première moitié du scroll (0 à 0.5) 
+  // pour que l'animation finisse *avant* que la section ne défile hors de l'écran !
+  const textOpacity = useTransform(heroScroll, [0, 0.3], [1, 0])
+  const textY = useTransform(heroScroll, [0, 0.3], ['0vh', '-10vh'])
+  
+  // Le PC rétrécit, s'incline, et remonte vers le centre de l'écran de manière fluide.
+  const heroScale = useTransform(heroScroll, [0, 0.4], [1.1, 0.85])
+  const heroRotateX = useTransform(heroScroll, [0, 0.4], [0, 20]) 
+  const heroY = useTransform(heroScroll, [0, 0.4], ['20vh', '0vh']) 
+
+  // Hooks Scroll Horizontal
+  const { scrollYProgress: horizScroll } = useScroll({ target: horizontalRef, offset: ["start start", "end end"] })
+  const xTransform = useTransform(horizScroll, [0, 1], ["0%", "-75%"])
+
+  // Hooks Parallax
+  const { scrollYProgress: parallaxScroll } = useScroll({ target: parallaxRef, offset: ['start end', 'end start'] })
+  const yFast = useTransform(parallaxScroll, [0, 1], [200, -800])
+  const yMedium = useTransform(parallaxScroll, [0, 1], [100, -400])
+  const ySlow = useTransform(parallaxScroll, [0, 1], [50, -200])
+
+  // Hooks Architecture 3D
+  const { scrollYProgress: archScroll } = useScroll({ target: architectureRef, offset: ['start center', 'end center'] })
+  const layer1Z = useTransform(archScroll, [0, 1], [0, -250])
+  const layer2Z = useTransform(archScroll, [0, 1], [0, 50])
+  const layer3Z = useTransform(archScroll, [0, 1], [0, 350])
+  const layer3Y = useTransform(archScroll, [0, 1], [0, -80])
+  const layer3X = useTransform(archScroll, [0, 1], [0, -40])
+  const archTextOpacity = useTransform(archScroll, [0.3, 0.6], [0, 1])
+
+  return (
+    <ReactLenis root options={{ lerp: 0.05, smoothWheel: true }}>
+      <div className="bg-[#030407] text-white min-h-screen selection:bg-[var(--accent)] selection:text-white font-sans relative">
+        
+        {/* Grille de fond */}
+        <div className="fixed inset-0 z-0 opacity-[0.12] pointer-events-none bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_80%_80%_at_50%_50%,#000_20%,transparent_100%)]"></div>
+        
+        {/* NAVBAR */}
+        <nav className="fixed top-0 w-full z-50 px-4 sm:px-10 py-4 sm:py-5 flex justify-between items-center bg-[#030407]/70 backdrop-blur-xl border-b border-white/5 transition-all">
+          <div className="text-xl sm:text-2xl font-black font-syne flex items-center gap-3">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[10px] bg-gradient-to-br from-[var(--accent)] to-[#8b5cf6] text-white flex items-center justify-center sm:text-xl shadow-[0_0_25px_rgba(75,123,255,0.4)] border border-white/20">U</div>
+            <span className="tracking-widest hidden sm:inline text-gray-100">niPlatform</span>
+          </div>
+          <div className="flex gap-2 sm:gap-4 items-center">
+            {user ? (
+              <Link to="/feed" className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors border border-transparent hover:border-white/10">Mon Espace</Link>
+            ) : (
+              <Link to="/login" className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors border border-transparent hover:border-white/10">Connexion</Link>
+            )}
+            <button onClick={handleDownload} disabled={isDownloading} className="relative group px-4 sm:px-6 py-2 sm:py-2.5 rounded-full font-bold text-xs sm:text-sm bg-white text-black overflow-hidden shadow-[0_0_30px_rgba(255,255,255,0.15)] transition-all hover:scale-105 active:scale-95 flex items-center gap-2 disabled:opacity-70 disabled:hover:scale-100">
+                {isDownloading ? (
+                    <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-black border-t-transparent rounded-full animate-spin hidden sm:block"></div>
+                ) : (
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                )}
+                {downloadMsg}
+            </button>
+          </div>
+        </nav>
+
+        {/* --- 1. HERO CINEMATIQUE (LE MOCKUP 3D RÉPARÉ) --- */}
+        <section ref={heroRef} className="relative h-[200vh] w-full z-10 bg-[#030407]">
+          {/* L'overflow-hidden est ICI pour couper le bas du PC de manière nette ! */}
+          <div className="sticky top-0 h-screen w-full flex flex-col items-center justify-center perspective-[2000px] overflow-hidden">
+            
+            <div className="absolute top-1/4 left-[10%] w-[60vw] h-[60vw] max-w-[800px] bg-[var(--accent)]/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_8s_infinite] pointer-events-none" />
+            <div className="absolute bottom-1/4 right-[10%] w-[50vw] h-[50vw] max-w-[700px] bg-purple-600/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_10s_infinite] pointer-events-none" />
+
+            {/* Le texte disparaît au scroll */}
+            <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute top-[20%] z-20 flex flex-col items-center text-center px-4 pointer-events-none">
+              <div className="px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] text-[9px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-6 sm:mb-8 backdrop-blur-md flex items-center gap-2 shadow-[0_0_20px_var(--accent-glow)]">
+                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] animate-pulse"></span> Projet de Fin d'Études • FSM 2026
+              </div>
+              <h1 className="text-4xl sm:text-7xl lg:text-[6.5rem] font-black font-syne tracking-tighter mb-4 sm:mb-6 drop-shadow-2xl leading-[1.05]">
+                Le Campus Digital,<br />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#4B7BFF] via-[#8b5cf6] to-[#ec4899] filter drop-shadow-[0_0_30px_rgba(139,92,246,0.3)]">
+                  sans compromis.
+                </span>
+              </h1>
+            </motion.div>
+
+            {/* LE MOCKUP PC : Il rétrécit, monte et s'incline. */}
+            <motion.div 
+              style={{ scale: heroScale, y: heroY, rotateX: heroRotateX, transformOrigin: "center center" }}
+              className="absolute z-10 w-[95vw] max-w-5xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/10"
+            >
+              <RealTitleBar />
+              <RealNavbar />
+              
+              <div className="flex-1 bg-[#030407] flex overflow-hidden">
+                <div className="w-56 sm:w-64 bg-[#07090F] border-r border-white/5 hidden md:flex flex-col gap-6 p-4 sm:p-6 pt-6 sm:pt-8 shrink-0">
+                   <div className="bg-[#11131A] border border-gray-800/80 rounded-[1.5rem] overflow-hidden flex flex-col shadow-lg pointer-events-none shrink-0">
+                     <div className="h-16 bg-gradient-to-br from-[var(--accent)] to-purple-600"></div>
+                     <div className="px-4 pb-4 relative text-center flex flex-col items-center">
+                       <img src="/aziz.png" alt="Aziz" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-4 border-[#11131A] -mt-8 mb-2 bg-gray-800 object-cover" />
+                       <h4 className="text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-1">Aziz B. <VerifiedBadge /></h4>
+                       <p className="text-[9px] sm:text-[10px] text-gray-500 mb-3">Licence Informatique</p>
+                     </div>
+                   </div>
+                   <div className="flex flex-col gap-2 shrink-0">
+                     <div className="px-4 py-3 bg-[var(--accent)]/10 text-[var(--accent)] font-bold text-xs rounded-xl flex items-center gap-3"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg> Feed Campus</div>
+                     <div className="px-4 py-3 text-gray-500 font-bold text-xs rounded-xl flex items-center gap-3"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg> Freelance Hub</div>
+                   </div>
+                </div>
+                <RealFeedContent />
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* --- HORIZONTAL SCROLL TIMELINE --- */}
+        <section ref={horizontalRef} className="relative h-[400vh] w-full bg-[#020203] z-20 border-t border-white/5">
+          <div className="sticky top-0 h-screen w-full flex items-center overflow-hidden">
+            <motion.div style={{ x: xTransform }} className="flex w-[400vw] h-full items-center">
+              
+              {/* SLIDE 1 */}
+              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
+                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                  <div className="absolute top-0 right-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-[var(--accent)]/20 rounded-full blur-[120px] pointer-events-none"></div>
+                  <div className="relative z-10">
+                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">01.<br/><span className="text-[var(--accent)]">Connecter.</span></h2>
+                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Une infrastructure sociale ultra-performante. WebSockets natifs pour une messagerie instantanée à latence zéro.</p>
+                  </div>
+                  <div className="flex gap-3 sm:gap-4 mt-6 sm:mt-8 relative z-10">
+                    <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg></div>
+                    <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SLIDE 2 */}
+              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
+                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                  <div className="absolute bottom-0 left-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none"></div>
+                  <div className="relative z-10">
+                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">02.<br/><span className="text-emerald-500">Travailler.</span></h2>
+                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Le Hub Freelance. Un écosystème exclusif permettant aux étudiants de décrocher des contrats professionnels réels.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 sm:gap-3 mt-6 sm:mt-8 relative z-10">
+                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Dev Web</span>
+                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">UI/UX Design</span>
+                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Data Science</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* SLIDE 3 */}
+              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
+                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-red-500/20 rounded-full blur-[120px] pointer-events-none"></div>
+                  <div className="relative z-10">
+                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">03.<br/><span className="text-red-500">Améliorer.</span></h2>
+                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Le Radar FSM. Un système communautaire de signalement et de vote démocratique pour résoudre les problèmes logistiques.</p>
+                  </div>
+                  <div className="bg-[#11131A] border border-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
+                    <p className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Panne Matériel Labo 4</p>
+                    <div className="flex gap-2">
+                      <div className="flex-1 h-1.5 sm:h-2 bg-emerald-500 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
+                      <div className="w-1/4 h-1.5 sm:h-2 bg-red-500 rounded-full"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SLIDE 4 */}
+              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
+                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                  <div className="absolute top-0 right-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-purple-500/20 rounded-full blur-[120px] pointer-events-none"></div>
+                  <div className="relative z-10">
+                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">04.<br/><span className="text-purple-500">Assister.</span></h2>
+                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">L'intelligence artificielle contextuelle intégrée (Llama 3.1) capable de vous guider et de résumer vos cours.</p>
+                  </div>
+                  <div className="bg-[#11131A] rounded-xl border border-gray-800 p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
+                     <p className="text-[10px] sm:text-xs font-mono text-purple-400 opacity-80">
+                        &gt; <span className="inline-block border-r-2 border-purple-400 animate-[typing_2s_steps(20,end)_infinite] overflow-hidden whitespace-nowrap align-bottom">Génération de la réponse...</span>
+                     </p>
+                  </div>
+                </div>
+              </div>
+
+            </motion.div>
+          </div>
+        </section>
+
+        {/* --- PARALLAX ECOSYSTEM --- */}
+        <section ref={parallaxRef} className="relative h-[120vh] sm:h-[150vh] w-full overflow-hidden bg-[#030407] flex items-center justify-center border-y border-white/5 z-20">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(75,123,255,0.1)_0%,transparent_70%)] pointer-events-none"></div>
+          
+          <div className="relative z-20 text-center max-w-3xl px-4">
+            <h2 className="text-4xl sm:text-5xl md:text-7xl font-black font-syne mb-6">Un écosystème <br/>vivant.</h2>
+            <p className="text-lg sm:text-xl text-gray-400 font-medium">Tout ce dont un étudiant a besoin, réuni dans une seule architecture.</p>
+          </div>
+
+          <motion.div style={{ y: yFast }} className="absolute top-[80%] left-[5%] sm:left-[10%] z-10 hidden sm:block">
+            <div className="p-3 sm:p-4 bg-[#11131A]/90 backdrop-blur-xl border border-gray-800 rounded-2xl shadow-2xl flex items-center gap-3">
+              <img src="/malek.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-[var(--accent)] object-cover" alt="Malek" />
+              <div><p className="text-xs sm:text-sm font-bold text-white">Malek B.</p><p className="text-[9px] sm:text-[10px] text-[var(--accent)] font-bold">Niveau 12</p></div>
+            </div>
+          </motion.div>
+
+          <motion.div style={{ y: yMedium }} className="absolute top-[60%] right-[5%] sm:right-[15%] z-30 hidden sm:block">
+            <div className="p-4 sm:p-5 bg-gradient-to-br from-emerald-500/20 to-[#11131A] border border-emerald-500/30 rounded-xl sm:rounded-2xl shadow-2xl backdrop-blur-xl max-w-[200px] sm:max-w-xs">
+              <p className="text-[10px] sm:text-xs font-bold text-emerald-400 mb-1.5 sm:mb-2">Contrat Décroché 🎉</p>
+              <p className="text-xs sm:text-sm text-white font-medium">Refonte UI Startup Tunis</p>
+            </div>
+          </motion.div>
+
+          <motion.div style={{ y: ySlow }} className="absolute top-[30%] left-[10%] sm:left-[20%] z-20">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-purple-500/20 border-2 border-purple-500/40 rounded-full flex items-center justify-center text-2xl sm:text-3xl shadow-[0_0_30px_rgba(168,85,247,0.4)] backdrop-blur-xl">🤖</div>
+          </motion.div>
+
+          <motion.div style={{ y: yFast }} className="absolute top-[90%] right-[10%] sm:right-[25%] z-10 hidden md:block">
+            <div className="bg-[var(--accent)] text-white p-3 sm:p-4 rounded-xl sm:rounded-2xl rounded-br-sm shadow-2xl text-xs sm:text-sm max-w-[200px] sm:max-w-xs">
+              L'Auto-Updater fonctionne parfaitement en arrière-plan ! 🚀
+            </div>
+          </motion.div>
+        </section>
+
+        {/* --- EXPLODING ARCHITECTURE --- */}
+        <section ref={architectureRef} className="py-40 sm:py-64 px-4 sm:px-6 relative z-20 border-b border-white/5 bg-gradient-to-b from-[#030407] to-[#0A0D14]">
+           <FadeIn>
+              <div className="text-center mb-32 max-w-4xl mx-auto">
+                 <span className="px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-gray-700 bg-gray-800/50 text-gray-300 text-[10px] sm:text-xs font-bold tracking-widest uppercase mb-6 sm:mb-8 inline-block shadow-lg">Architecture Système</span>
+                 <h2 className="text-4xl sm:text-5xl md:text-6xl font-black font-syne mb-6 sm:mb-8 leading-[1.1]">La profondeur<br/>du Client Lourd.</h2>
+                 <p className="text-sm sm:text-xl text-gray-400 leading-relaxed max-w-2xl mx-auto">
+                   L'application native encapsule la logique React dans un processus <strong className="text-white">Electron</strong>, offrant des performances et une intégration OS inégalées.
+                 </p>
+              </div>
+           </FadeIn>
+
+           <div className="relative h-[400px] sm:h-[800px] max-w-5xl mx-auto w-full perspective-[2000px] flex items-center justify-center">
+              
+              {/* Layer 1: Supabase */}
+              <motion.div 
+                style={{ rotateX: 30, rotateY: -20, z: layer1Z }}
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#07090F] rounded-[1.5rem] sm:rounded-[3rem] border border-white/5 shadow-2xl flex flex-col items-center justify-center border-b-4 border-b-green-500/20"
+              >
+                 <span className="text-3xl sm:text-[90px] opacity-[0.05] font-black font-syne tracking-widest pointer-events-none">SUPABASE</span>
+                 <motion.p style={{ opacity: archTextOpacity }} className="text-green-500/50 font-mono text-[10px] sm:text-sm mt-6 sm:mt-12 pointer-events-none">PostgreSQL • Row Level Security</motion.p>
+              </motion.div>
+
+              {/* Layer 2: React */}
+              <motion.div 
+                style={{ rotateX: 30, rotateY: -20, z: layer2Z }}
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#0A0D14]/90 backdrop-blur-xl rounded-[1.25rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col p-4 sm:p-8 pointer-events-none"
+              >
+                 <div className="h-6 sm:h-10 border-b border-white/5 w-full mb-4 sm:mb-8"></div>
+                 <div className="flex gap-4 sm:gap-8 h-full">
+                    <div className="w-16 sm:w-56 bg-white/5 rounded-xl sm:rounded-2xl h-full border border-white/5"></div>
+                    <div className="flex-1 bg-gradient-to-br from-[var(--accent)]/5 to-transparent rounded-xl sm:rounded-2xl border border-[var(--accent)]/20 shadow-inner"></div>
+                 </div>
+                 <motion.p style={{ opacity: archTextOpacity }} className="absolute bottom-4 right-4 sm:bottom-8 sm:right-8 text-[var(--accent)]/50 font-mono text-[10px] sm:text-sm">React 19 • Framer Motion</motion.p>
+              </motion.div>
+
+              {/* Layer 3: Electron */}
+              <motion.div 
+                style={{ rotateX: 30, rotateY: -20, z: layer3Z, x: layer3X, y: layer3Y }}
+                className="absolute top-1/4 right-0 sm:right-10 w-[240px] sm:w-[450px] bg-white/5 backdrop-blur-3xl rounded-xl sm:rounded-[2rem] border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.9)] p-4 sm:p-8 border-t-2 sm:border-t-4 border-t-[var(--accent)] pointer-events-none"
+              >
+                 <div className="flex items-center gap-3 sm:gap-6 mb-4 sm:mb-8">
+                    <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-[0_0_20px_var(--accent-glow)] flex-shrink-0">
+                       <svg className="w-4 h-4 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                    </div>
+                    <div>
+                       <h4 className="text-[10px] sm:text-lg font-bold text-white mb-0.5 sm:mb-1">Auto-Updater .blockmap</h4>
+                       <p className="text-[8px] sm:text-xs font-bold text-[var(--accent)]">Téléchargement Delta en tâche de fond...</p>
+                    </div>
+                 </div>
+                 <div className="h-1.5 sm:h-3 w-full bg-black/50 rounded-full overflow-hidden">
+                    <div className="h-full bg-[var(--accent)] w-[75%] shadow-[0_0_15px_var(--accent-glow)] relative">
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-full animate-[shimmer_1.5s_infinite]"></div>
+                    </div>
+                 </div>
+              </motion.div>
+           </div>
+        </section>
+
+        {/* --- STACK TECHNIQUE --- */}
+        <section className="py-32 sm:py-40 px-6 sm:px-12 max-w-7xl mx-auto relative z-20">
+          <FadeIn>
+            <div className="text-center mb-16 sm:mb-24">
+              <h2 className="text-4xl sm:text-5xl md:text-6xl font-black font-syne mb-6">Ingénierie de Pointe</h2>
+              <p className="text-base sm:text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">Une architecture technique rigoureuse, pensée pour la sécurité, la scalabilité, et une expérience utilisateur sans friction.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+               <TechNode 
+                 delay={0.1} icon="⚛️" title="React 19" subtitle="Frontend UI"
+                 desc="Composants de dernière génération, Context API, et animations fluides (Framer Motion)." 
+               />
+               <TechNode 
+                 delay={0.2} icon="⚡" title="Electron" subtitle="Client Desktop"
+                 desc="Exécution native OS, pont IPC sécurisé, et mises à jour invisibles (Delta)." 
+               />
+               <TechNode 
+                 delay={0.3} icon="🗄️" title="Supabase" subtitle="BaaS & DB"
+                 desc="Base PostgreSQL relationnelle robuste. Sécurisation totale via Row Level Security (RLS)." 
+               />
+               <TechNode 
+                 delay={0.4} icon="📡" title="WebSockets" subtitle="Real-Time Sync"
+                 desc="Canaux Broadcast permettant de synchroniser états, messages et notifications à la milliseconde." 
+               />
+            </div>
+          </FadeIn>
+        </section>
+
+        {/* --- MEET THE CREATORS --- */}
+        <section className="py-32 sm:py-48 px-6 sm:px-12 max-w-5xl mx-auto relative z-20 border-t border-white/5">
+          <FadeIn>
+            <div className="text-center mb-20 sm:mb-24">
+              <span className="px-5 py-2 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-400 text-xs font-bold tracking-widest uppercase mb-6 inline-block">L'Équipe</span>
+              <h2 className="text-4xl md:text-6xl font-black font-syne mb-6">Conçu et Développé par</h2>
+              <p className="text-sm sm:text-lg text-gray-400 font-medium tracking-wide">Étudiants à la Faculté des Sciences de Monastir • PFA 2026</p>
+            </div>
+            
+            <div className="flex flex-col md:flex-row justify-center items-center gap-16 md:gap-32">
+              
+              <div className="flex flex-col items-center group w-full max-w-[300px]">
+                <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-[var(--accent)] transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(75,123,255,0.4)] relative">
+                  <img src="/aziz.png" alt="Aziz" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
+                </div>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Aziz B.</h3>
+                <p className="text-[var(--accent)] text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Lead Architect / Développeur</p>
+              </div>
+
+              <div className="flex flex-col items-center group w-full max-w-[300px]">
+                <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-emerald-500 transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(16,185,129,0.3)] relative">
+                  <img src="/malek.png" alt="Malek" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
+                </div>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Malek B.</h3>
+                <p className="text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Ingénieur Fullstack / Co-Créateur</p>
+              </div>
+
+            </div>
+          </FadeIn>
+        </section>
+
+        {/* --- FINAL VOID CTA --- */}
+        <section className="relative py-32 sm:py-48 overflow-hidden flex items-center justify-center border-t border-white/5 bg-[#020203]">
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="w-[100vw] h-[100vw] max-w-[1000px] max-h-[1000px] bg-gradient-to-b from-[var(--accent)]/15 to-purple-900/15 rounded-full blur-[150px] animate-[pulse_8s_ease-in-out_infinite]"></div>
+          </div>
+          
+          <div className="relative z-10 flex flex-col items-center text-center px-4 w-full max-w-4xl">
+            <FadeIn>
+               <h2 className="text-5xl sm:text-6xl md:text-[6rem] font-black font-syne mb-10 sm:mb-14 drop-shadow-[0_0_20px_rgba(255,255,255,0.1)] tracking-tight leading-tight">
+                  L'aventure commence ici.
+               </h2>
+               
+               <button onClick={handleDownload} disabled={isDownloading} className="group relative inline-flex items-center justify-center px-10 sm:px-14 py-5 sm:py-6 rounded-full font-black text-lg sm:text-xl bg-white text-black overflow-hidden transition-transform duration-300 hover:scale-105 active:scale-95 shadow-[0_0_50px_rgba(255,255,255,0.3)] disabled:opacity-70 disabled:hover:scale-100">
+                    <span className="relative z-10 flex items-center gap-3">
+                        {isDownloading ? (
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 border-[3px] border-black border-t-transparent rounded-full animate-spin"></div>
+                        ) : (
+                            <svg className="w-6 h-6 sm:w-7 sm:h-7 group-hover:-translate-y-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        )}
+                        {downloadMsg}
+                    </span>
+                </button>
+
+               <div className="mt-12 sm:mt-16 flex flex-col gap-6 text-gray-500 font-medium">
+                  <p className="text-base sm:text-lg">
+                     Ou <Link to="/login" className="text-[var(--accent)] hover:text-white transition-colors hover:underline">accédez directement à la version Web</Link>
+                  </p>
+                  
+                  <div className="flex flex-wrap justify-center gap-2 sm:gap-4 mt-6 sm:mt-8 pt-6 sm:pt-8 border-t border-white/10 text-[9px] sm:text-[11px] font-bold tracking-widest uppercase opacity-50">
+                     <span>Projet de Fin d'Études (PFA)</span> • 
+                     <span>Faculté des Sciences de Monastir</span> • 
+                     <span>2025/2026</span>
+                  </div>
+               </div>
+            </FadeIn>
+          </div>
+        </section>
+
+      </div>
+    </ReactLenis>
+  )
+}
