@@ -466,7 +466,7 @@ export default function Home() {
                 <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-[var(--accent)] transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(75,123,255,0.4)] relative">
                   <img src="/aziz.png" alt="Aziz" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
                 </div>
-                <h3 className="text-3xl font-bold font-syne text-white mb-2">Aziz B.</h3>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Aziz Battikh</h3>
                 <p className="text-[var(--accent)] text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Lead Architect / Développeur</p>
               </div>
 
@@ -474,8 +474,8 @@ export default function Home() {
                 <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-emerald-500 transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(16,185,129,0.3)] relative">
                   <img src="/malek.png" alt="Malek" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
                 </div>
-                <h3 className="text-3xl font-bold font-syne text-white mb-2">Malek B.</h3>
-                <p className="text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Ingénieur Fullstack / Co-Créateur</p>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Malek Ghozzi</h3>
+                <p className="text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Devloppeur / Co-Créateur</p>
               </div>
 
             </div>
