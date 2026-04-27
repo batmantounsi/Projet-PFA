@@ -6,7 +6,55 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
 
-// --- 1. COMPOSANTS D'ANIMATION & UTILITAIRES ---
+// --- 1. DONNÉES & COMPOSANTS UTILITAIRES ---
+const TIMELINE_SLIDES = [
+  {
+    num: "01.", title: "Connecter.", color: "text-[var(--accent)]", glow: "bg-[var(--accent)]/20",
+    desc: "Une infrastructure sociale ultra-performante. WebSockets natifs pour une messagerie instantanée à latence zéro.",
+    content: (
+      <div className="flex gap-3 sm:gap-4 mt-6 sm:mt-8 relative z-10">
+        <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg></div>
+        <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
+      </div>
+    )
+  },
+  {
+    num: "02.", title: "Travailler.", color: "text-emerald-500", glow: "bg-emerald-500/20",
+    desc: "Le Hub Freelance. Un écosystème exclusif permettant aux étudiants de décrocher des contrats professionnels réels.",
+    content: (
+      <div className="flex flex-wrap gap-2 sm:gap-3 mt-6 sm:mt-8 relative z-10">
+        <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Dev Web</span>
+        <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">UI/UX Design</span>
+        <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Data Science</span>
+      </div>
+    )
+  },
+  {
+    num: "03.", title: "Améliorer.", color: "text-red-500", glow: "bg-red-500/20",
+    desc: "Le Radar FSM. Un système communautaire de signalement et de vote démocratique pour résoudre les problèmes logistiques.",
+    content: (
+      <div className="bg-[#11131A] border border-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
+        <p className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Panne Matériel Labo 4</p>
+        <div className="flex gap-2">
+          <div className="flex-1 h-1.5 sm:h-2 bg-emerald-500 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
+          <div className="w-1/4 h-1.5 sm:h-2 bg-red-500 rounded-full"></div>
+        </div>
+      </div>
+    )
+  },
+  {
+    num: "04.", title: "Assister.", color: "text-purple-500", glow: "bg-purple-500/20",
+    desc: "L'intelligence artificielle contextuelle intégrée (Llama 3.1) capable de vous guider et de résumer vos cours.",
+    content: (
+      <div className="bg-[#11131A] rounded-xl border border-gray-800 p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
+         <p className="text-[10px] sm:text-xs font-mono text-purple-400 opacity-80">
+            &gt; <span className="inline-block border-r-2 border-purple-400 animate-[typing_2s_steps(20,end)_infinite] overflow-hidden whitespace-nowrap align-bottom">Génération de la réponse...</span>
+         </p>
+      </div>
+    )
+  }
+]
+
 const FadeIn = ({ children, delay = 0, yOffset = 40 }) => (
   <motion.div
     initial={{ opacity: 0, y: yOffset }}
@@ -119,18 +167,13 @@ export default function Home() {
     
     setTimeout(() => {
       setDownloadMsg("Téléchargement...")
-      
-      // 🚨 Remplace l'ID par celui de ton fichier Google Drive
-      const fileId = '17nQSs7I4vpRdpJ9ES35Eb16Tsw-ENKl2'
-      
-      // Cette URL magique force le téléchargement direct sans passer par l'UI de Google !
+      // Lien Dropbox avec téléchargement forcé (?dl=1)
       window.location.href = `https://www.dropbox.com/scl/fi/dewgck2zg7pyqc6wp88yv/UniPlatform-Setup-1.1.1.exe?rlkey=4pedr0s7i5rs11mo5xl6xami1&st=c97k3pr7&dl=1`
-      
       setTimeout(() => {
         setIsDownloading(false)
         setDownloadMsg("Télécharger l'App")
       }, 1500)
-    }, 1500) // Petit délai artificiel de 1.5s pour faire "travailler" le bouton
+    }, 1500) 
   }
 
   // --- Refs de Défilement (Scroll) ---
@@ -141,14 +184,11 @@ export default function Home() {
 
   // Hooks Hero
   const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
-  
   const textOpacity = useTransform(heroScroll, [0, 0.3], [1, 0])
   const textY = useTransform(heroScroll, [0, 0.3], ['0vh', '-10vh'])
-  
   const heroScale = useTransform(heroScroll, [0, 0.5], [1.1, 0.85])
   const heroRotateX = useTransform(heroScroll, [0, 0.5], [0, 22]) 
   const heroY = useTransform(heroScroll, [0, 0.5], ['25vh', '5vh']) 
-  
   const heroOpacity = useTransform(heroScroll, [0.6, 0.9], [1, 0]) 
   const heroBlur = useTransform(heroScroll, v => `blur(${v > 0.6 ? (v - 0.6) * 40 : 0}px)`)
   const heroOverlay = useTransform(heroScroll, [0, 0.8], [0, 0.8])
@@ -163,10 +203,8 @@ export default function Home() {
   const yMedium = useTransform(parallaxScroll, [0, 1], [100, -400])
   const ySlow = useTransform(parallaxScroll, [0, 1], [50, -200])
 
-  // 🚨 Hooks Architecture 3D (CORRIGÉS ICI)
+  // Hooks Architecture 3D
   const { scrollYProgress: archScroll } = useScroll({ target: architectureRef, offset: ['start end', 'end start'] })
-  
-  // Remplacement de layer1Z par archLayer1Z, etc.
   const archLayer1Z = useTransform(archScroll, [0.3, 0.6], [0, -350])
   const archLayer2Z = useTransform(archScroll, [0.3, 0.6], [0, 0])
   const archLayer3Z = useTransform(archScroll, [0.3, 0.6], [0, 350])
@@ -178,10 +216,8 @@ export default function Home() {
     <ReactLenis root options={{ lerp: 0.05, smoothWheel: true }}>
       <div className="bg-[#030407] text-white min-h-screen selection:bg-[var(--accent)] selection:text-white font-sans relative overflow-clip">
         
-        {/* Grille de fond */}
         <div className="fixed inset-0 z-0 opacity-[0.12] pointer-events-none bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_80%_80%_at_50%_50%,#000_20%,transparent_100%)]"></div>
         
-        {/* NAVBAR */}
         <nav className="fixed top-0 w-full z-50 px-4 sm:px-10 py-4 sm:py-5 flex justify-between items-center bg-[#030407]/70 backdrop-blur-xl border-b border-white/5 transition-all">
           <div className="text-xl sm:text-2xl font-black font-syne flex items-center gap-3">
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[10px] bg-gradient-to-br from-[var(--accent)] to-[#8b5cf6] text-white flex items-center justify-center sm:text-xl shadow-[0_0_25px_rgba(75,123,255,0.4)] border border-white/20">U</div>
@@ -206,7 +242,7 @@ export default function Home() {
 
         {/* --- 1. HERO CINEMATIQUE --- */}
         <section ref={heroRef} className="relative h-[250vh] w-full z-10 bg-[#030407]">
-          <div className="sticky top-0 h-screen w-full flex flex-col items-center justify-center perspective-[2000px]">
+          <div className="sticky top-0 h-screen w-full flex flex-col items-center justify-center perspective-[2000px] overflow-hidden">
             
             <motion.div style={{ opacity: heroOpacity }} className="absolute inset-0 pointer-events-none">
               <div className="absolute top-1/4 left-[10%] w-[60vw] h-[60vw] max-w-[800px] bg-[var(--accent)]/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_8s_infinite]" />
@@ -228,7 +264,7 @@ export default function Home() {
             {/* LE MOCKUP PC */}
             <motion.div 
               style={{ scale: heroScale, y: heroY, rotateX: heroRotateX, opacity: heroOpacity, filter: heroBlur, transformOrigin: "50% 50%" }}
-              className="absolute z-10 w-[95vw] max-w-6xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/5"
+              className="absolute z-10 w-[95vw] max-w-6xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/5 will-change-transform"
             >
               <motion.div style={{ opacity: heroOverlay }} className="absolute inset-0 bg-black z-50 pointer-events-none rounded-t-[1.5rem] sm:rounded-t-[2.5rem]"></motion.div>
               
@@ -256,75 +292,23 @@ export default function Home() {
           </div>
         </section>
 
-        {/* --- SCROLL HORIZONTAL TIMELINE --- */}
+        {/* --- SCROLL HORIZONTAL TIMELINE (OPTIMISÉ AVEC DRY MAP) --- */}
         <section ref={horizontalRef} className="relative h-[400vh] w-full bg-[#020203] z-20 border-t border-white/5">
           <div className="sticky top-0 h-screen w-full flex items-center overflow-hidden">
             <motion.div style={{ x: xTransform }} className="flex w-[400vw] h-full items-center">
               
-              {/* SLIDE 1 */}
-              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
-                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
-                  <div className="absolute top-0 right-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-[var(--accent)]/20 rounded-full blur-[120px] pointer-events-none"></div>
-                  <div className="relative z-10">
-                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">01.<br/><span className="text-[var(--accent)]">Connecter.</span></h2>
-                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Une infrastructure sociale ultra-performante. WebSockets natifs pour une messagerie instantanée à latence zéro.</p>
-                  </div>
-                  <div className="flex gap-3 sm:gap-4 mt-6 sm:mt-8 relative z-10">
-                    <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg></div>
-                    <div className="p-3 sm:p-4 bg-[#11131A] border border-white/10 rounded-xl sm:rounded-2xl shadow-xl"><svg className="w-6 h-6 sm:w-8 sm:h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SLIDE 2 */}
-              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
-                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
-                  <div className="absolute bottom-0 left-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none"></div>
-                  <div className="relative z-10">
-                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">02.<br/><span className="text-emerald-500">Travailler.</span></h2>
-                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Le Hub Freelance. Un écosystème exclusif permettant aux étudiants de décrocher des contrats professionnels réels.</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2 sm:gap-3 mt-6 sm:mt-8 relative z-10">
-                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Dev Web</span>
-                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">UI/UX Design</span>
-                    <span className="px-4 py-2 sm:px-5 sm:py-3 rounded-lg sm:rounded-xl bg-[#11131A] border border-white/10 text-xs sm:text-sm font-bold text-gray-300 shadow-lg">Data Science</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* SLIDE 3 */}
-              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
-                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-red-500/20 rounded-full blur-[120px] pointer-events-none"></div>
-                  <div className="relative z-10">
-                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">03.<br/><span className="text-red-500">Améliorer.</span></h2>
-                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">Le Radar FSM. Un système communautaire de signalement et de vote démocratique pour résoudre les problèmes logistiques.</p>
-                  </div>
-                  <div className="bg-[#11131A] border border-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
-                    <p className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Panne Matériel Labo 4</p>
-                    <div className="flex gap-2">
-                      <div className="flex-1 h-1.5 sm:h-2 bg-emerald-500 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
-                      <div className="w-1/4 h-1.5 sm:h-2 bg-red-500 rounded-full"></div>
+              {TIMELINE_SLIDES.map((slide, index) => (
+                <div key={index} className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
+                  <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                    <div className={`absolute top-0 right-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] ${slide.glow} rounded-full blur-[120px] pointer-events-none`}></div>
+                    <div className="relative z-10">
+                      <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">{slide.num}<br/><span className={slide.color}>{slide.title}</span></h2>
+                      <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">{slide.desc}</p>
                     </div>
+                    {slide.content}
                   </div>
                 </div>
-              </div>
-
-              {/* SLIDE 4 */}
-              <div className="w-screen h-full flex items-center justify-center px-4 sm:px-10">
-                <div className="w-full max-w-5xl h-[60vh] sm:h-[70vh] rounded-[2rem] sm:rounded-[3rem] border border-white/10 bg-[#0A0D14] p-6 sm:p-16 flex flex-col justify-between relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
-                  <div className="absolute top-0 right-0 w-[200px] h-[200px] sm:w-[500px] sm:h-[500px] bg-purple-500/20 rounded-full blur-[120px] pointer-events-none"></div>
-                  <div className="relative z-10">
-                    <h2 className="text-4xl sm:text-6xl md:text-7xl font-black font-syne mb-4 sm:mb-6 text-white leading-none">04.<br/><span className="text-purple-500">Assister.</span></h2>
-                    <p className="text-base sm:text-2xl text-gray-400 font-medium leading-relaxed max-w-lg">L'intelligence artificielle contextuelle intégrée (Llama 3.1) capable de vous guider et de résumer vos cours.</p>
-                  </div>
-                  <div className="bg-[#11131A] rounded-xl border border-gray-800 p-4 sm:p-5 w-full max-w-sm mt-6 sm:mt-8 relative z-10 shadow-lg">
-                     <p className="text-[10px] sm:text-xs font-mono text-purple-400 opacity-80">
-                        &gt; <span className="inline-block border-r-2 border-purple-400 animate-[typing_2s_steps(20,end)_infinite] overflow-hidden whitespace-nowrap align-bottom">Génération de la réponse...</span>
-                     </p>
-                  </div>
-                </div>
-              </div>
+              ))}
 
             </motion.div>
           </div>
@@ -340,31 +324,31 @@ export default function Home() {
           </div>
 
           <motion.div style={{ y: yFast }} className="absolute top-[80%] left-[5%] sm:left-[10%] z-10 hidden sm:block">
-            <div className="p-3 sm:p-4 bg-[#11131A]/90 backdrop-blur-xl border border-gray-800 rounded-2xl shadow-2xl flex items-center gap-3">
+            <motion.div animate={{ y: [0, -15, 0] }} transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }} className="p-3 sm:p-4 bg-[#11131A]/90 backdrop-blur-xl border border-gray-800 rounded-2xl shadow-2xl flex items-center gap-3">
               <img src="/malek.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-[var(--accent)] object-cover" alt="Malek" />
               <div><p className="text-xs sm:text-sm font-bold text-white">Malek B.</p><p className="text-[9px] sm:text-[10px] text-[var(--accent)] font-bold">Niveau 12</p></div>
-            </div>
+            </motion.div>
           </motion.div>
 
           <motion.div style={{ y: yMedium }} className="absolute top-[60%] right-[5%] sm:right-[15%] z-30 hidden sm:block">
-            <div className="p-4 sm:p-5 bg-gradient-to-br from-emerald-500/20 to-[#11131A] border border-emerald-500/30 rounded-xl sm:rounded-2xl shadow-2xl backdrop-blur-xl max-w-[200px] sm:max-w-xs">
+            <motion.div animate={{ y: [0, 15, 0] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }} className="p-4 sm:p-5 bg-gradient-to-br from-emerald-500/20 to-[#11131A] border border-emerald-500/30 rounded-xl sm:rounded-2xl shadow-2xl backdrop-blur-xl max-w-[200px] sm:max-w-xs">
               <p className="text-[10px] sm:text-xs font-bold text-emerald-400 mb-1.5 sm:mb-2">Contrat Décroché 🎉</p>
               <p className="text-xs sm:text-sm text-white font-medium">Refonte UI Startup Tunis</p>
-            </div>
+            </motion.div>
           </motion.div>
 
           <motion.div style={{ y: ySlow }} className="absolute top-[30%] left-[10%] sm:left-[20%] z-20">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-purple-500/20 border-2 border-purple-500/40 rounded-full flex items-center justify-center text-2xl sm:text-3xl shadow-[0_0_30px_rgba(168,85,247,0.4)] backdrop-blur-xl">🤖</div>
+            <motion.div animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }} className="w-16 h-16 sm:w-20 sm:h-20 bg-purple-500/20 border-2 border-purple-500/40 rounded-full flex items-center justify-center text-2xl sm:text-3xl shadow-[0_0_30px_rgba(168,85,247,0.4)] backdrop-blur-xl">🤖</motion.div>
           </motion.div>
 
           <motion.div style={{ y: yFast }} className="absolute top-[90%] right-[10%] sm:right-[25%] z-10 hidden md:block">
-            <div className="bg-[var(--accent)] text-white p-3 sm:p-4 rounded-xl sm:rounded-2xl rounded-br-sm shadow-2xl text-xs sm:text-sm max-w-[200px] sm:max-w-xs">
+            <motion.div animate={{ y: [0, -20, 0] }} transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }} className="bg-[var(--accent)] text-white p-3 sm:p-4 rounded-xl sm:rounded-2xl rounded-br-sm shadow-2xl text-xs sm:text-sm max-w-[200px] sm:max-w-xs">
               L'Auto-Updater fonctionne parfaitement en arrière-plan ! 🚀
-            </div>
+            </motion.div>
           </motion.div>
         </section>
 
-        {/* --- EXPLODING ARCHITECTURE (FIXÉ) --- */}
+        {/* --- EXPLODING ARCHITECTURE --- */}
         <section ref={architectureRef} className="py-40 sm:py-64 px-4 sm:px-6 relative z-20 border-b border-white/5 bg-gradient-to-b from-[#030407] to-[#0A0D14]">
            <FadeIn>
               <div className="text-center mb-32 max-w-4xl mx-auto">
@@ -381,7 +365,7 @@ export default function Home() {
               {/* Layer 1: Supabase */}
               <motion.div 
                 style={{ rotateX: 30, rotateY: -20, z: archLayer1Z }}
-                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#07090F] rounded-[1.5rem] sm:rounded-[3rem] border border-white/5 shadow-2xl flex flex-col items-center justify-center border-b-4 border-b-green-500/20 transform-gpu preserve-3d"
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#07090F] rounded-[1.5rem] sm:rounded-[3rem] border border-white/5 shadow-2xl flex flex-col items-center justify-center border-b-4 border-b-green-500/20 transform-gpu preserve-3d will-change-transform"
               >
                  <span className="text-3xl sm:text-[90px] opacity-[0.05] font-black font-syne tracking-widest pointer-events-none">SUPABASE</span>
                  <motion.p style={{ opacity: archTextOpacity }} className="text-green-500/50 font-mono text-[10px] sm:text-sm mt-6 sm:mt-12 pointer-events-none">PostgreSQL • Row Level Security</motion.p>
@@ -390,7 +374,7 @@ export default function Home() {
               {/* Layer 2: React */}
               <motion.div 
                 style={{ rotateX: 30, rotateY: -20, z: archLayer2Z }}
-                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#0A0D14]/90 backdrop-blur-xl rounded-[1.25rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col p-4 sm:p-8 pointer-events-none transform-gpu preserve-3d"
+                className="absolute w-full max-w-[90%] sm:max-w-3xl aspect-[16/9] bg-[#0A0D14]/90 backdrop-blur-xl rounded-[1.25rem] sm:rounded-[2.5rem] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col p-4 sm:p-8 pointer-events-none transform-gpu preserve-3d will-change-transform"
               >
                  <div className="h-6 sm:h-10 border-b border-white/5 w-full mb-4 sm:mb-8"></div>
                  <div className="flex gap-4 sm:gap-8 h-full">
@@ -403,7 +387,7 @@ export default function Home() {
               {/* Layer 3: Electron */}
               <motion.div 
                 style={{ rotateX: 30, rotateY: -20, z: archLayer3Z, x: archLayer3X, y: archLayer3Y }}
-                className="absolute top-1/4 right-0 sm:right-10 w-[240px] sm:w-[450px] bg-white/5 backdrop-blur-3xl rounded-xl sm:rounded-[2rem] border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.9)] p-4 sm:p-8 border-t-2 sm:border-t-4 border-t-[var(--accent)] pointer-events-none transform-gpu preserve-3d"
+                className="absolute top-1/4 right-0 sm:right-10 w-[240px] sm:w-[450px] bg-white/5 backdrop-blur-3xl rounded-xl sm:rounded-[2rem] border border-white/20 shadow-[0_40px_80px_rgba(0,0,0,0.9)] p-4 sm:p-8 border-t-2 sm:border-t-4 border-t-[var(--accent)] pointer-events-none transform-gpu preserve-3d will-change-transform"
               >
                  <div className="flex items-center gap-3 sm:gap-6 mb-4 sm:mb-8">
                     <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-[0_0_20px_var(--accent-glow)] flex-shrink-0">
@@ -464,18 +448,18 @@ export default function Home() {
               
               <div className="flex flex-col items-center group w-full max-w-[300px]">
                 <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-[var(--accent)] transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(75,123,255,0.4)] relative">
-                  <img src="/aziz.png" alt="Aziz" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
+                  <img src="/aziz.png" alt="Aziz" loading="lazy" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Aziz"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
                 </div>
-                <h3 className="text-3xl font-bold font-syne text-white mb-2">Aziz Battikh</h3>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Aziz B.</h3>
                 <p className="text-[var(--accent)] text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Lead Architect / Développeur</p>
               </div>
 
               <div className="flex flex-col items-center group w-full max-w-[300px]">
                 <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-[4px] border-white/10 bg-[#11131A] mb-8 group-hover:border-emerald-500 transition-colors duration-500 shadow-[0_10px_40px_rgba(0,0,0,0.5)] group-hover:shadow-[0_20px_60px_rgba(16,185,129,0.3)] relative">
-                  <img src="/malek.png" alt="Malek" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
+                  <img src="/malek.png" alt="Malek" loading="lazy" onError={(e) => e.target.src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" />
                 </div>
-                <h3 className="text-3xl font-bold font-syne text-white mb-2">Malek Ghozzi</h3>
-                <p className="text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Devloppeur / Co-Créateur</p>
+                <h3 className="text-3xl font-bold font-syne text-white mb-2">Malek B.</h3>
+                <p className="text-emerald-400 text-xs sm:text-sm font-bold uppercase tracking-widest mt-1 mb-6">Développeur / Co-Créateur</p>
               </div>
 
             </div>
