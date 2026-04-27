@@ -1,12 +1,29 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../supabaseClient'
 import Navbar from '../components/Navbar'
 
+const CALL_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' }
+  ]
+}
+
+const DEVICE_STORAGE_KEY = 'uniplatform_call_devices'
+
+const getSavedCallDevices = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DEVICE_STORAGE_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
 export default function Messages() {
   const { theme } = useTheme()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const isDark = theme === 'dark'
 
   const [chats, setChats] = useState([])
@@ -19,7 +36,395 @@ export default function Messages() {
   const [isOtherTyping, setIsOtherTyping] = useState(false)
   const typingTimeoutRef = useRef(null)
   const channelRef = useRef(null) // Pour garder accès au WebSocket et envoyer des events
+  const userCallChannelRef = useRef(null)
+  const callChannelRef = useRef(null)
+  const peerConnectionRef = useRef(null)
+  const localStreamRef = useRef(null)
+  const remoteStreamRef = useRef(null)
+  const localVideoRef = useRef(null)
+  const remoteVideoRef = useRef(null)
+  const remoteAudioRef = useRef(null)
   const messagesEndRef = useRef(null)
+
+  const [incomingCall, setIncomingCall] = useState(null)
+  const [callState, setCallState] = useState({
+    status: 'idle',
+    type: 'video',
+    callId: null,
+    peer: null,
+    error: ''
+  })
+  const [isMuted, setIsMuted] = useState(false)
+  const [isCameraOff, setIsCameraOff] = useState(false)
+
+  const broadcastToUser = useCallback(async (targetUserId, event, payload) => {
+    if (!targetUserId) return
+
+    const channel = supabase.channel(`calls_${targetUserId}`)
+
+    await new Promise((resolve) => {
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') resolve()
+      })
+    })
+
+    await channel.send({ type: 'broadcast', event, payload })
+    supabase.removeChannel(channel)
+  }, [])
+
+  const stopLocalStream = useCallback(() => {
+    localStreamRef.current?.getTracks().forEach(track => track.stop())
+    localStreamRef.current = null
+    remoteStreamRef.current = null
+
+    if (localVideoRef.current) localVideoRef.current.srcObject = null
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null
+    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null
+  }, [])
+
+  const resetCallState = useCallback(() => {
+    peerConnectionRef.current?.close()
+    peerConnectionRef.current = null
+
+    if (callChannelRef.current) {
+      supabase.removeChannel(callChannelRef.current)
+      callChannelRef.current = null
+    }
+
+    stopLocalStream()
+    setIncomingCall(null)
+    setCallState({ status: 'idle', type: 'video', callId: null, peer: null, error: '' })
+    setIsMuted(false)
+    setIsCameraOff(false)
+  }, [stopLocalStream])
+
+  const endCall = useCallback(async (notifyPeer = true) => {
+    if (notifyPeer && callState.callId) {
+      await callChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'call-ended',
+        payload: { callId: callState.callId, from: user?.id, to: callState.peer?.otherUserId }
+      })
+
+      if (callState.status === 'ringing' && callState.peer?.otherUserId) {
+        await broadcastToUser(callState.peer.otherUserId, 'call-cancelled', {
+          callId: callState.callId,
+          from: user?.id
+        })
+      }
+    }
+
+    resetCallState()
+  }, [broadcastToUser, callState.callId, callState.peer?.otherUserId, callState.status, resetCallState, user?.id])
+
+  const attachLocalStream = useCallback(async (type) => {
+    const savedDevices = getSavedCallDevices()
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: savedDevices.audioinput
+        ? { deviceId: { exact: savedDevices.audioinput } }
+        : true,
+      video: type === 'video'
+        ? savedDevices.videoinput
+          ? { deviceId: { exact: savedDevices.videoinput } }
+          : true
+        : false
+    })
+
+    localStreamRef.current = stream
+    if (localVideoRef.current) localVideoRef.current.srcObject = stream
+    setIsMuted(false)
+    setIsCameraOff(type !== 'video')
+    return stream
+  }, [])
+
+  const subscribeToCallChannel = useCallback((callId) => {
+    if (callChannelRef.current) {
+      supabase.removeChannel(callChannelRef.current)
+    }
+
+    const channel = supabase.channel(`call_${callId}`)
+      .on('broadcast', { event: 'call-answer' }, async ({ payload }) => {
+        if (payload.callId !== callId || payload.to !== user?.id || !peerConnectionRef.current) return
+        await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(payload.answer))
+        setCallState(prev => ({ ...prev, status: 'connected' }))
+      })
+      .on('broadcast', { event: 'call-ice' }, async ({ payload }) => {
+        if (payload.callId !== callId || payload.to !== user?.id || !peerConnectionRef.current || !payload.candidate) return
+        try {
+          await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate))
+        } catch {
+          // Ignore candidates that arrive during teardown.
+        }
+      })
+      .on('broadcast', { event: 'call-ended' }, ({ payload }) => {
+        if (payload.callId === callId && payload.to === user?.id) resetCallState()
+      })
+      .on('broadcast', { event: 'call-rejected' }, ({ payload }) => {
+        if (payload.callId === callId && payload.to === user?.id) {
+          setCallState(prev => ({ ...prev, status: 'ended', error: 'Appel refusé.' }))
+          setTimeout(resetCallState, 1200)
+        }
+      })
+      .subscribe()
+
+    callChannelRef.current = channel
+    return channel
+  }, [resetCallState, user?.id])
+
+  const createPeerConnection = useCallback((callId, peerUserId) => {
+    const peerConnection = new RTCPeerConnection(CALL_CONFIG)
+
+    peerConnection.onicecandidate = (event) => {
+      if (!event.candidate) return
+      callChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'call-ice',
+        payload: {
+          callId,
+          from: user?.id,
+          to: peerUserId,
+          candidate: event.candidate
+        }
+      })
+    }
+
+    peerConnection.ontrack = (event) => {
+      const [remoteStream] = event.streams
+      remoteStreamRef.current = remoteStream
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = remoteStream
+        const savedDevices = getSavedCallDevices()
+        if (savedDevices.audiooutput && typeof remoteVideoRef.current.setSinkId === 'function') {
+          remoteVideoRef.current.setSinkId(savedDevices.audiooutput).catch(() => {})
+        }
+      }
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.srcObject = remoteStream
+        const savedDevices = getSavedCallDevices()
+        if (savedDevices.audiooutput && typeof remoteAudioRef.current.setSinkId === 'function') {
+          remoteAudioRef.current.setSinkId(savedDevices.audiooutput).catch(() => {})
+        }
+      }
+    }
+
+    peerConnection.onconnectionstatechange = () => {
+      if (['failed', 'disconnected', 'closed'].includes(peerConnection.connectionState)) {
+        setCallState(prev => prev.status === 'idle' ? prev : { ...prev, status: 'ended', error: 'Appel terminé.' })
+      }
+      if (peerConnection.connectionState === 'connected') {
+        setCallState(prev => ({ ...prev, status: 'connected' }))
+      }
+    }
+
+    peerConnectionRef.current = peerConnection
+    return peerConnection
+  }, [user?.id])
+
+  const startCall = async (type) => {
+    if (!activeChat || !user?.id || callState.status !== 'idle') return
+
+    const callId = `${user.id}_${activeChat.otherUserId}_${Date.now()}`
+    const peer = {
+      otherUserId: activeChat.otherUserId,
+      name: activeChat.name,
+      username: activeChat.username,
+      avatar: activeChat.avatar
+    }
+
+    try {
+      setCallState({ status: 'starting', type, callId, peer, error: '' })
+      subscribeToCallChannel(callId)
+
+      const stream = await attachLocalStream(type)
+      const peerConnection = createPeerConnection(callId, activeChat.otherUserId)
+      stream.getTracks().forEach(track => peerConnection.addTrack(track, stream))
+
+      const offer = await peerConnection.createOffer()
+      await peerConnection.setLocalDescription(offer)
+
+      await broadcastToUser(activeChat.otherUserId, 'incoming-call', {
+        callId,
+        from: user.id,
+        caller: {
+          id: user.id,
+          name: profile?.full_name || user.user_metadata?.full_name || 'Utilisateur UniPlatform',
+          username: profile?.username || 'user',
+          avatar: profile?.avatar_url || user.user_metadata?.avatar_url || null
+        },
+        chatId: activeChat.id,
+        type,
+        offer
+      })
+
+      setCallState(prev => ({ ...prev, status: 'ringing' }))
+    } catch (error) {
+      stopLocalStream()
+      setCallState({
+        status: 'ended',
+        type,
+        callId,
+        peer,
+        error: error?.name === 'NotAllowedError'
+          ? 'Permission micro/caméra refusée.'
+          : "Impossible de démarrer l'appel."
+      })
+      setTimeout(resetCallState, 1800)
+    }
+  }
+
+  const acceptCall = async () => {
+    if (!incomingCall || !user?.id || callState.status !== 'idle') return
+
+    try {
+      const peer = incomingCall.chat || {
+        otherUserId: incomingCall.from,
+        name: incomingCall.caller?.name || 'Utilisateur',
+        username: incomingCall.caller?.username || 'user',
+        avatar: incomingCall.caller?.avatar
+      }
+
+      setCallState({
+        status: 'starting',
+        type: incomingCall.type,
+        callId: incomingCall.callId,
+        peer,
+        error: ''
+      })
+      subscribeToCallChannel(incomingCall.callId)
+
+      const stream = await attachLocalStream(incomingCall.type)
+      const peerConnection = createPeerConnection(incomingCall.callId, incomingCall.from)
+      stream.getTracks().forEach(track => peerConnection.addTrack(track, stream))
+
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(incomingCall.offer))
+      const answer = await peerConnection.createAnswer()
+      await peerConnection.setLocalDescription(answer)
+
+      await callChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'call-answer',
+        payload: {
+          callId: incomingCall.callId,
+          from: user.id,
+          to: incomingCall.from,
+          answer
+        }
+      })
+
+      setIncomingCall(null)
+      setCallState(prev => ({ ...prev, status: 'connected' }))
+    } catch (error) {
+      stopLocalStream()
+      setCallState(prev => ({
+        ...prev,
+        status: 'ended',
+        error: error?.name === 'NotAllowedError'
+          ? 'Permission micro/caméra refusée.'
+          : "Impossible de rejoindre l'appel."
+      }))
+      setTimeout(resetCallState, 1800)
+    }
+  }
+
+  const rejectCall = async () => {
+    if (!incomingCall || !user?.id) return
+
+    const channel = supabase.channel(`call_${incomingCall.callId}`)
+    await new Promise((resolve) => {
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') resolve()
+      })
+    })
+    await channel.send({
+      type: 'broadcast',
+      event: 'call-rejected',
+      payload: { callId: incomingCall.callId, from: user.id, to: incomingCall.from }
+    })
+    supabase.removeChannel(channel)
+    setIncomingCall(null)
+  }
+
+  const toggleMute = () => {
+    localStreamRef.current?.getAudioTracks().forEach(track => {
+      track.enabled = isMuted
+    })
+    setIsMuted(prev => !prev)
+  }
+
+  const toggleCamera = () => {
+    localStreamRef.current?.getVideoTracks().forEach(track => {
+      track.enabled = isCameraOff
+    })
+    setIsCameraOff(prev => !prev)
+  }
+
+  useEffect(() => {
+    if (!user?.id) return
+
+    const channel = supabase.channel(`calls_${user.id}`)
+      .on('broadcast', { event: 'incoming-call' }, async ({ payload }) => {
+        if (payload.from === user.id) return
+
+        if (callState.status !== 'idle' || incomingCall) {
+          const busyChannel = supabase.channel(`call_${payload.callId}`)
+          await new Promise((resolve) => {
+            busyChannel.subscribe((status) => {
+              if (status === 'SUBSCRIBED') resolve()
+            })
+          })
+          await busyChannel.send({
+            type: 'broadcast',
+            event: 'call-rejected',
+            payload: { callId: payload.callId, from: user.id, to: payload.from, reason: 'busy' }
+          })
+          supabase.removeChannel(busyChannel)
+          return
+        }
+
+        setIncomingCall(payload)
+      })
+      .on('broadcast', { event: 'call-cancelled' }, ({ payload }) => {
+        if (payload.from !== user.id) {
+          setIncomingCall(prev => prev?.callId === payload.callId ? null : prev)
+        }
+      })
+      .subscribe()
+
+    userCallChannelRef.current = channel
+
+    return () => {
+      supabase.removeChannel(channel)
+      userCallChannelRef.current = null
+    }
+  }, [callState.status, incomingCall, user?.id])
+
+  useEffect(() => {
+    return () => {
+      peerConnectionRef.current?.close()
+      if (callChannelRef.current) supabase.removeChannel(callChannelRef.current)
+      stopLocalStream()
+    }
+  }, [stopLocalStream])
+
+  useEffect(() => {
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current
+    }
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current
+      const savedDevices = getSavedCallDevices()
+      if (savedDevices.audiooutput && typeof remoteVideoRef.current.setSinkId === 'function') {
+        remoteVideoRef.current.setSinkId(savedDevices.audiooutput).catch(() => {})
+      }
+    }
+    if (remoteAudioRef.current && remoteStreamRef.current) {
+      remoteAudioRef.current.srcObject = remoteStreamRef.current
+      const savedDevices = getSavedCallDevices()
+      if (savedDevices.audiooutput && typeof remoteAudioRef.current.setSinkId === 'function') {
+        remoteAudioRef.current.setSinkId(savedDevices.audiooutput).catch(() => {})
+      }
+    }
+  }, [callState.status])
 
   // 1. Fetch all conversations AND unread counts
   useEffect(() => {
@@ -82,7 +487,7 @@ export default function Messages() {
 
   // 2. Fetch messages AND Mark as Read AND Listen to Typing events
   useEffect(() => {
-    if (!activeChat) return
+    if (!activeChat || !user?.id) return
 
     setIsOtherTyping(false) // Reset state when changing chats
 
@@ -146,7 +551,7 @@ export default function Messages() {
       supabase.removeChannel(channel)
       channelRef.current = null
     }
-  }, [activeChat])
+  }, [activeChat, user?.id])
 
   // Auto-scroll
   useEffect(() => {
@@ -229,6 +634,131 @@ export default function Messages() {
       <div className="uni-orb uni-orb-blue" style={{ width: 500, height: 500, top: '10%', right: -100, opacity: 0.4 }} />
       <div className="uni-orb uni-orb-violet" style={{ width: 400, height: 400, bottom: -100, left: -50, opacity: 0.3 }} />
 
+      {incomingCall && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md px-4 animate-fade-in">
+          <div className={`w-full max-w-sm rounded-[2rem] border p-6 text-center shadow-2xl ${isDark ? 'bg-[#11131A] border-white/10 text-white' : 'bg-white border-gray-100 text-gray-900'}`}>
+            <div className={`mx-auto mb-4 w-20 h-20 rounded-full flex items-center justify-center overflow-hidden text-2xl font-black ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-[var(--accent-dim)] text-[var(--accent)]'}`}>
+              {incomingCall.caller?.avatar ? (
+                <img src={incomingCall.caller.avatar} alt={incomingCall.caller.name} className="w-full h-full object-cover" />
+              ) : (
+                incomingCall.caller?.name?.charAt(0) || 'U'
+              )}
+            </div>
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[var(--accent)]">
+              {incomingCall.type === 'video' ? 'Appel vidéo entrant' : 'Appel audio entrant'}
+            </p>
+            <h3 className="mt-2 text-2xl font-black font-syne">{incomingCall.caller?.name || 'Utilisateur UniPlatform'}</h3>
+            <p className="mt-2 text-sm text-gray-500">veut démarrer un appel avec vous.</p>
+
+            <div className="mt-6 flex items-center justify-center gap-4">
+              <button
+                onClick={rejectCall}
+                className="w-14 h-14 rounded-full bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-500/25 hover:scale-105 active:scale-95 transition-transform"
+                title="Refuser"
+              >
+                <svg className="w-6 h-6 rotate-[135deg]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M22 16.92v3a2 2 0 01-2.18 2A19.79 19.79 0 013.09 5.18 2 2 0 015.11 3h3a2 2 0 012 1.72c.12.9.33 1.77.63 2.61a2 2 0 01-.45 2.11L9 10.73a16 16 0 004.27 4.27l1.29-1.29a2 2 0 012.11-.45c.84.3 1.71.51 2.61.63A2 2 0 0122 16.92z" />
+                </svg>
+              </button>
+              <button
+                onClick={acceptCall}
+                className="w-14 h-14 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 hover:scale-105 active:scale-95 transition-transform"
+                title="Accepter"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M22 16.92v3a2 2 0 01-2.18 2A19.79 19.79 0 013.09 5.18 2 2 0 015.11 3h3a2 2 0 012 1.72c.12.9.33 1.77.63 2.61a2 2 0 01-.45 2.11L9 10.73a16 16 0 004.27 4.27l1.29-1.29a2 2 0 012.11-.45c.84.3 1.71.51 2.61.63A2 2 0 0122 16.92z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {callState.status !== 'idle' && (
+        <div className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-xl flex items-center justify-center px-4 animate-fade-in">
+          <div className={`relative w-full max-w-4xl overflow-hidden rounded-[2rem] border shadow-2xl ${isDark ? 'bg-[#07090F] border-white/10' : 'bg-gray-950 border-white/10'} text-white`}>
+            <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+            <div className="relative aspect-video min-h-[360px] bg-[#05060A] flex items-center justify-center">
+              {callState.type === 'video' ? (
+                <>
+                  <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
+                  {(callState.status === 'ringing' || callState.status === 'starting') && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#05060A]">
+                      <div className="w-24 h-24 rounded-full bg-white/10 border border-white/10 flex items-center justify-center overflow-hidden text-3xl font-black text-[var(--accent)]">
+                        {callState.peer?.avatar ? <img src={callState.peer.avatar} alt={callState.peer.name} className="w-full h-full object-cover" /> : callState.peer?.name?.charAt(0)}
+                      </div>
+                      <p className="mt-5 text-sm font-bold text-white/60">
+                        {callState.status === 'ringing' ? 'Appel en cours...' : 'Préparation de la connexion...'}
+                      </p>
+                    </div>
+                  )}
+                  <video ref={localVideoRef} autoPlay playsInline muted className={`absolute right-4 top-4 w-40 aspect-video rounded-2xl border border-white/15 bg-black object-cover shadow-2xl ${isCameraOff ? 'hidden' : ''}`} />
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center">
+                  <div className="w-28 h-28 rounded-full bg-white/10 border border-white/10 flex items-center justify-center overflow-hidden text-4xl font-black text-[var(--accent)]">
+                    {callState.peer?.avatar ? <img src={callState.peer.avatar} alt={callState.peer.name} className="w-full h-full object-cover" /> : callState.peer?.name?.charAt(0)}
+                  </div>
+                  <h3 className="mt-5 text-3xl font-black font-syne">{callState.peer?.name}</h3>
+                  <p className="mt-2 text-sm font-bold text-white/50">
+                    {callState.status === 'connected' ? 'Appel audio connecté' : 'Connexion audio...'}
+                  </p>
+                </div>
+              )}
+
+              {callState.error && (
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-red-500/15 border border-red-400/20 px-4 py-2 text-sm font-bold text-red-100">
+                  {callState.error}
+                </div>
+              )}
+            </div>
+
+            <div className="absolute left-0 right-0 bottom-0 p-5 bg-gradient-to-t from-black/80 to-transparent">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-white/45">
+                    {callState.type === 'video' ? 'Appel vidéo' : 'Appel audio'}
+                  </p>
+                  <h3 className="truncate text-xl font-black font-syne">{callState.peer?.name || 'UniPlatform Call'}</h3>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={toggleMute}
+                    className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${isMuted ? 'bg-red-500 text-white' : 'bg-white/10 hover:bg-white/20 text-white'}`}
+                    title={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMuted ? 'M15 9.34V5a3 3 0 00-5.74-1.22M9 9v3a3 3 0 005.12 2.12M19 10v2a7 7 0 01-9.8 6.43M5 10v2a7 7 0 003.3 5.95M12 19v3m-4 0h8M3 3l18 18' : 'M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm7-3v1a7 7 0 01-14 0v-1m7 8v3m-4 0h8'} />
+                    </svg>
+                  </button>
+                  {callState.type === 'video' && (
+                    <button
+                      onClick={toggleCamera}
+                      className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${isCameraOff ? 'bg-red-500 text-white' : 'bg-white/10 hover:bg-white/20 text-white'}`}
+                      title={isCameraOff ? 'Activer la caméra' : 'Couper la caméra'}
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isCameraOff ? 'M3 3l18 18M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-.77.97M13 6H5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-1' : 'M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'} />
+                      </svg>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => endCall(true)}
+                    className="w-14 h-14 rounded-full bg-red-500 text-white flex items-center justify-center shadow-xl shadow-red-500/25 hover:scale-105 active:scale-95 transition-transform"
+                    title="Raccrocher"
+                  >
+                    <svg className="w-6 h-6 rotate-[135deg]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M22 16.92v3a2 2 0 01-2.18 2A19.79 19.79 0 013.09 5.18 2 2 0 015.11 3h3a2 2 0 012 1.72c.12.9.33 1.77.63 2.61a2 2 0 01-.45 2.11L9 10.73a16 16 0 004.27 4.27l1.29-1.29a2 2 0 012.11-.45c.84.3 1.71.51 2.61.63A2 2 0 0122 16.92z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-1 overflow-hidden relative z-10">
         
         {/* LEFT SIDEBAR */}
@@ -306,6 +836,37 @@ export default function Messages() {
                   <h2 className="font-bold text-md leading-tight">{activeChat.name}</h2>
                   <p className="text-xs font-medium text-gray-500">@{activeChat.username}</p>
                 </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => startCall('audio')}
+                  disabled={callState.status !== 'idle'}
+                  title="Appel audio"
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                    callState.status === 'idle'
+                      ? isDark ? 'bg-[#11131A] hover:bg-emerald-500/15 text-emerald-400 border border-gray-800' : 'bg-white hover:bg-emerald-50 text-emerald-600 border border-gray-200'
+                      : 'bg-gray-500/10 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M22 16.92v3a2 2 0 01-2.18 2A19.79 19.79 0 013.09 5.18 2 2 0 015.11 3h3a2 2 0 012 1.72c.12.9.33 1.77.63 2.61a2 2 0 01-.45 2.11L9 10.73a16 16 0 004.27 4.27l1.29-1.29a2 2 0 012.11-.45c.84.3 1.71.51 2.61.63A2 2 0 0122 16.92z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => startCall('video')}
+                  disabled={callState.status !== 'idle'}
+                  title="Appel vidéo"
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                    callState.status === 'idle'
+                      ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)] hover:scale-105'
+                      : 'bg-gray-500/10 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                </button>
               </div>
             </div>
 

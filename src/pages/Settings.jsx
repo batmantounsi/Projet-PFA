@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import { BADGES } from '../constants/Badges'
+
+const DEVICE_STORAGE_KEY = 'uniplatform_call_devices'
+const isDesktopApp = window.location.protocol === 'file:' || window.electronAPI !== undefined
 
 export default function Settings() {
   const { user, profile, setProfile } = useAuth()
@@ -23,6 +26,52 @@ export default function Settings() {
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' })
 
   const [isCancelling, setIsCancelling] = useState(false)
+  const [devices, setDevices] = useState({ audioinput: [], audiooutput: [], videoinput: [] })
+  const [selectedDevices, setSelectedDevices] = useState({ audioinput: '', audiooutput: '', videoinput: '' })
+  const [deviceMessage, setDeviceMessage] = useState({ type: '', text: '' })
+  const [deviceLoading, setDeviceLoading] = useState(false)
+
+  const refreshDevices = useCallback(async (requestAccess = false) => {
+    if (!isDesktopApp || !navigator.mediaDevices?.enumerateDevices) return
+
+    setDeviceLoading(true)
+    setDeviceMessage({ type: '', text: '' })
+
+    try {
+      let permissionStream = null
+      if (requestAccess) {
+        permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+      }
+
+      const list = await navigator.mediaDevices.enumerateDevices()
+      const grouped = {
+        audioinput: list.filter(device => device.kind === 'audioinput'),
+        audiooutput: list.filter(device => device.kind === 'audiooutput'),
+        videoinput: list.filter(device => device.kind === 'videoinput')
+      }
+
+      setDevices(grouped)
+      setSelectedDevices(prev => ({
+        audioinput: prev.audioinput || grouped.audioinput[0]?.deviceId || '',
+        audiooutput: prev.audiooutput || grouped.audiooutput[0]?.deviceId || '',
+        videoinput: prev.videoinput || grouped.videoinput[0]?.deviceId || ''
+      }))
+
+      permissionStream?.getTracks().forEach(track => track.stop())
+      if (requestAccess) {
+        setDeviceMessage({ type: 'success', text: 'Périphériques détectés avec succès.' })
+      }
+    } catch (error) {
+      setDeviceMessage({
+        type: 'error',
+        text: error?.name === 'NotAllowedError'
+          ? 'Permission micro/caméra refusée.'
+          : 'Impossible de lire les périphériques.'
+      })
+    } finally {
+      setDeviceLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -56,6 +105,26 @@ export default function Settings() {
 
     fetchSettingsData()
   }, [user, setProfile])
+
+  useEffect(() => {
+    if (!isDesktopApp) return
+
+    const savedDevices = localStorage.getItem(DEVICE_STORAGE_KEY)
+    if (savedDevices) {
+      try {
+        setSelectedDevices(JSON.parse(savedDevices))
+      } catch {
+        localStorage.removeItem(DEVICE_STORAGE_KEY)
+      }
+    }
+
+    refreshDevices(false)
+  }, [refreshDevices])
+
+  useEffect(() => {
+    if (!isDesktopApp) return
+    localStorage.setItem(DEVICE_STORAGE_KEY, JSON.stringify(selectedDevices))
+  }, [selectedDevices])
 
   const handleRequestVerification = async (e) => {
     e.preventDefault()
@@ -131,6 +200,13 @@ export default function Settings() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
             Abonnement
           </button>
+
+          {isDesktopApp && (
+            <button onClick={() => setActiveTab('devices')} className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all ${activeTab === 'devices' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : 'opacity-60 hover:opacity-100 hover:bg-gray-500/10'}`}>
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M9 9v3a3 3 0 006 0V6a3 3 0 00-6 0v6zm3 10v3m-4 0h8" /></svg>
+              Appels
+            </button>
+          )}
           
           <button onClick={() => setActiveTab('preferences')} className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all ${activeTab === 'preferences' ? 'bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]' : 'opacity-60 hover:opacity-100 hover:bg-gray-500/10'}`}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -268,6 +344,72 @@ export default function Settings() {
                     {isCancelling ? <div className="w-5 h-5 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div> : 'Résilier mon abonnement'}
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB: DEVICES - DESKTOP ONLY */}
+          {isDesktopApp && activeTab === 'devices' && (
+            <div className={`p-6 sm:p-8 rounded-3xl border transition-all animate-smooth-appear ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-[0_8px_30px_rgb(0,0,0,0.12)]' : 'bg-white border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'}`}>
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-xl font-bold font-syne">Appels et périphériques</h2>
+                  <p className="text-sm opacity-60 mt-1">Choisissez les périphériques utilisés par les appels UniPlatform Desktop.</p>
+                </div>
+                <button
+                  onClick={() => refreshDevices(true)}
+                  disabled={deviceLoading}
+                  className="px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white font-bold text-sm shadow-md shadow-[var(--accent-glow)] hover:brightness-110 active:scale-95 disabled:opacity-60 transition-all"
+                >
+                  {deviceLoading ? 'Détection...' : 'Détecter'}
+                </button>
+              </div>
+
+              {deviceMessage.text && (
+                <div className={`mb-5 rounded-2xl border px-4 py-3 text-sm font-medium ${deviceMessage.type === 'error' ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'}`}>
+                  {deviceMessage.text}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {[
+                  { kind: 'audioinput', label: 'Microphone', hint: 'Votre voix pendant les appels', icon: 'M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm7-3v1a7 7 0 01-14 0v-1m7 8v3m-4 0h8' },
+                  { kind: 'videoinput', label: 'Caméra', hint: 'Votre vidéo locale', icon: 'M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
+                  { kind: 'audiooutput', label: 'Sortie audio', hint: 'Où écouter l’appel', icon: 'M11 5 6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 010 7.07m2.83-9.9a9 9 0 010 12.73' }
+                ].map(item => (
+                  <div key={item.kind} className={`rounded-2xl border p-4 ${isDark ? 'bg-[#07090F] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isDark ? 'bg-gray-800 text-[var(--accent)]' : 'bg-white text-[var(--accent)] shadow-sm'}`}>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm">{item.label}</p>
+                        <p className="text-xs opacity-60">{item.hint}</p>
+                      </div>
+                    </div>
+                    <select
+                      value={selectedDevices[item.kind] || ''}
+                      onChange={(e) => setSelectedDevices(prev => ({ ...prev, [item.kind]: e.target.value }))}
+                      className={`w-full rounded-xl border px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] focus:border-[var(--accent)] ${isDark ? 'bg-[#11131A] border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    >
+                      <option value="">Périphérique par défaut</option>
+                      {devices[item.kind].map((device, index) => (
+                        <option key={device.deviceId || `${item.kind}-${index}`} value={device.deviceId}>
+                          {device.label || `${item.label} ${index + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+
+              <div className={`mt-6 rounded-2xl border p-4 ${isDark ? 'bg-blue-500/10 border-blue-400/20 text-blue-200' : 'bg-blue-50 border-blue-100 text-blue-700'}`}>
+                <p className="text-sm font-bold mb-1">Note Desktop</p>
+                <p className="text-xs leading-relaxed opacity-80">
+                  Les noms exacts des périphériques apparaissent après autorisation micro/caméra. La sélection de sortie audio dépend du support Chromium de votre système.
+                </p>
               </div>
             </div>
           )}
