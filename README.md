@@ -1,80 +1,155 @@
-# 🎓 UniPlatform | Campus Radar
+# UniPlatform | Campus Radar
 
-> The ultimate real-time community hub built for the students of FSM (Faculté des Sciences de Monastir). Share resources, report campus issues, and connect with peers in real-time.
+UniPlatform is a real-time campus community platform built for students of FSM (Faculté des Sciences de Monastir). It combines a social feed, incident reporting, messaging, freelance opportunities, moderation tools, and an AI assistant in one student-focused app.
 
----
+## Features
 
-## ✨ Features Built So Far
+### Core Identity
 
-### 🏃‍♂️ Sprints 1 & 2: Core Foundation & Identity
-* **Secure Authentication:** End-to-end user registration and login powered by Supabase Auth.
-* **Student Profiles:** Custom user profiles tracking student details (`Prénom`, `Nom`, `Filière`, and `Niveau`).
-* **Clean Data Architecture:** Optimized relational database linking hidden Auth users to public student profiles.
+- Secure email/password authentication with Supabase Auth.
+- Student profiles with full name, username, field, level, avatar, cover image, XP, badges, and verification state.
+- Role-based access for regular users and admins.
+- Ban/suspension support with reason and expiration date.
 
-### 🚀 Sprint 3 (Current Phase): Community & Command
-* **Real-Time Global Feed:** * Share posts, ask questions, and attach PDF documents (Supabase Storage).
-    * Live Upvote/Downvote system.
-    * Expandable comment sections.
-    * Instant feed updates via Supabase Realtime Channels (`global_feed_channel`).
-* **Campus Radar (Incident Reporting):**
-    * Dedicated "Smart Compose" box for reporting campus issues (Hardware Failure, Teacher Absence, Campus issue, Other).
-    * **Community Verification Widget:** Students vote `YES` or `NO` to verify active reports, complete with dynamic progress bars.
-* **Admin Command Center:**
-    * Secure Route protection via Database Role-Based Access Control (RBAC).
-    * Real-time dashboard to monitor and permanently delete resolved/spam incidents.
-    * Dynamic category filtering and active incident counters.
-    * Sleek sidebar layout with scalable tab navigation.
+### Campus Community
 
----
+- Real-time global feed for posts, questions, resources, images, and PDFs.
+- Upvotes/downvotes, comments, reposts, and profile activity.
+- Suggested users and friendship requests.
+- Direct one-to-one messaging with unread indicators.
 
-## 💻 Tech Stack
+### Campus Radar
 
-* **Frontend:** React.js, React Router
-* **Styling:** Tailwind CSS (Dark/Light Mode integrated)
-* **Backend as a Service (BaaS):** Supabase
-    * **Database:** PostgreSQL (with strict Row Level Security policies)
-    * **Auth:** Email/Password authentication & User Metadata
-    * **Storage:** Secure bucket for PDF attachments
-    * **Realtime:** WebSockets for instant UI updates
+- Incident reporting for hardware failures, teacher absence, campus issues, and other problems.
+- Community verification votes with yes/no progress.
+- Admin dashboard for reviewing and deleting reports.
 
----
+### Freelance Space
 
-## 🛠️ Getting Started
+- Student job board for freelance missions.
+- Client-side job posting and application review.
+- Professional hub with posts, votes, reposts, and talent suggestions.
+
+### Admin Command Center
+
+- User management and suspension tools.
+- Verification request approval/rejection.
+- Release notes management for update announcements.
+- Freelance/admin monitoring panels.
+
+### AI Assistant
+
+- Supabase Edge Function powered chat assistant.
+- Daily AI credit handling.
+- Campus-aware context from recent Radar reports.
+
+### Desktop App
+
+- Electron desktop shell.
+- Custom frameless title bar.
+- Splash/update window.
+- Electron auto-update support.
+
+## Tech Stack
+
+- Frontend: React, Vite, React Router
+- Styling: Tailwind CSS, custom CSS variables, dark/light theme
+- Animation: Framer Motion, Lenis
+- Backend: Supabase PostgreSQL, Auth, Storage, Realtime, Edge Functions
+- Desktop: Electron, electron-builder, electron-updater
+- AI: Groq-compatible chat completions through a Supabase Edge Function
+
+## Project Structure
+
+```text
+src/
+  components/      Reusable UI and feature components
+  context/         Auth and theme providers
+  layouts/         Shared route layouts
+  pages/           Main app pages
+  constants/       Badge and app constants
+electron/          Electron main/preload process files
+public/            Static assets and splash page
+supabase/          Supabase config and Edge Functions
+docs/              Project documentation
+```
+
+## Database Documentation
+
+The inferred Supabase schema is documented in:
+
+```text
+docs/database-schema.md
+```
+
+The project currently uses a hosted Supabase database. SQL migrations are not yet committed, so the schema document is based on the application code and should be verified against the Supabase dashboard before production handoff.
+
+## Getting Started
 
 ### Prerequisites
-Make sure you have Node.js installed on your machine. You will also need a Supabase account to link the backend.
+
+- Node.js and npm
+- A Supabase project
+- Supabase URL and anon key
 
 ### Installation
 
-1. **Clone the repository:**
-   ```bash
-   git clone [https://github.com/your-username/uniplatform.git](https://github.com/your-username/uniplatform.git)
-   cd uniplatform
-   ```
-Install dependencies:
-
-    ```bash
-    npm install
-    ```
-2. **Set up Environment Variables:**
-Create a .env file in the root directory and add your Supabase credentials:
-
+```bash
+npm install
 ```
+
+Create a local environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+Then set:
+
+```text
 VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
-3. **Run the development server:**
 
-    ```bash
-    npm run dev
-    ```
-🗺️ Roadmap
-[x] Sprint 1: UI Setup & Database Schema Initialization
+### Development
 
-[x] Sprint 2: Authentication, User Profiles, and RLS Security
+Run the web app:
 
-[x] Sprint 3 (Part 1): Real-time Feed, Campus Radar, and Admin Dashboard
+```bash
+npm run dev
+```
 
-[ ] Sprint 3 (Part 2): The Freelance Space (Student Job Board)
+Run the Electron app in development:
 
-[ ] Sprint 4: AI , User Account Moderation (Admin side) & Final Polish
+```bash
+npm run electron:dev
+```
+
+### Build
+
+Build the web app:
+
+```bash
+npm run build
+```
+
+Build the Electron app:
+
+```bash
+npm run electron:build
+```
+
+## Roadmap
+
+- [x] Sprint 1: UI setup and database schema initialization
+- [x] Sprint 2: Authentication, user profiles, and RLS security
+- [x] Sprint 3: Real-time feed, Campus Radar, and admin dashboard
+- [x] Freelance Space: student job board and professional hub
+- [x] AI assistant with campus context
+- [ ] Supabase migrations committed under `supabase/migrations/`
+- [ ] Final lint cleanup and presentation polish
+
+## Notes
+
+- Keep `.env.local`, `.env.production`, Supabase local temp files, and Electron release builds out of Git.
+- Before final delivery, review security-sensitive code and make sure no private keys or access tokens are shipped in the Electron bundle.
