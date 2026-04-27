@@ -4,7 +4,6 @@ import { ReactLenis } from 'lenis/react'
 import 'lenis/dist/lenis.css'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../supabaseClient'
 
 // --- 1. DONNÉES & COMPOSANTS UTILITAIRES ---
 const TIMELINE_SLIDES = [
@@ -55,6 +54,59 @@ const TIMELINE_SLIDES = [
   }
 ]
 
+const FEATURE_PILLARS = [
+  {
+    label: 'Campus Feed',
+    title: 'Le quotidien étudiant, enfin centralisé',
+    desc: 'Questions, ressources PDF, votes, commentaires, reposts et profils se synchronisent en direct pour donner au campus un vrai fil vivant.',
+    accent: 'from-blue-500/25 to-cyan-400/10',
+    border: 'border-blue-400/20',
+    stat: 'Social realtime'
+  },
+  {
+    label: 'Radar FSM',
+    title: 'Les problèmes ne restent plus invisibles',
+    desc: 'Pannes matérielles, absences et incidents campus deviennent des signalements clairs, vérifiés par la communauté.',
+    accent: 'from-red-500/25 to-orange-400/10',
+    border: 'border-red-400/20',
+    stat: 'Vérification'
+  },
+  {
+    label: 'Freelance Space',
+    title: 'Des opportunités dans le même écosystème',
+    desc: 'Missions, candidatures, profils talent et posts professionnels transforment UniPlatform en espace d’action, pas seulement de discussion.',
+    accent: 'from-emerald-500/25 to-lime-400/10',
+    border: 'border-emerald-400/20',
+    stat: 'Missions'
+  },
+  {
+    label: 'UniAssistant',
+    title: 'Une IA utile parce qu’elle connaît le campus',
+    desc: 'L’assistant combine crédits quotidiens, contexte Radar récent et réponses en français pour accompagner les étudiants sans sortir de la plateforme.',
+    accent: 'from-violet-500/25 to-fuchsia-400/10',
+    border: 'border-violet-400/20',
+    stat: 'IA contextuelle'
+  }
+]
+
+const ENGINEERING_LAYERS = [
+  { title: 'Identity & RLS', detail: 'Les comptes Auth sont reliés aux profils, avec rôles, badges, suspensions et règles de propriété côté base.', signal: 'Base sécurisée' },
+  { title: 'Realtime UX', detail: 'Feed, votes Radar, notifications, messages et missions freelance réagissent sans rafraîchir la page.', signal: 'Produit vivant' },
+  { title: 'Native Delivery', detail: 'Electron embarque l’app React dans un client desktop avec fenêtre custom, splash updater et pipeline de release.', signal: 'Web + desktop' },
+  { title: 'Documentation', detail: 'Le schéma, le setup et l’architecture sont documentés pour rendre le projet lisible, maintenable et transmissible.', signal: 'Projet clair' }
+]
+
+const PRODUCT_SIGNALS = [
+  'Authentification sécurisée',
+  'RLS Supabase',
+  'Realtime feed',
+  'Radar FSM',
+  'Messagerie directe',
+  'Espace freelance',
+  'Assistant IA',
+  'Client desktop'
+]
+
 const FadeIn = ({ children, delay = 0, yOffset = 40 }) => (
   <motion.div
     initial={{ opacity: 0, y: yOffset }}
@@ -77,6 +129,134 @@ const TechNode = ({ icon, title, subtitle, desc, delay }) => (
       <p className="text-sm font-medium text-gray-400 relative z-10 leading-relaxed">{desc}</p>
     </div>
   </FadeIn>
+)
+
+const FeaturePillar = ({ feature, index }) => (
+  <FadeIn delay={index * 0.08}>
+    <article className={`group relative min-h-[330px] overflow-hidden rounded-[1.75rem] border ${feature.border} bg-[#080B12] p-6 sm:p-8 shadow-[0_20px_70px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-2 hover:border-white/20`}>
+      <div className={`absolute inset-0 bg-gradient-to-br ${feature.accent} opacity-80 transition-opacity duration-500 group-hover:opacity-100`} />
+      <div className="absolute -right-16 -top-16 h-44 w-44 rounded-full border border-white/10" />
+      <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full border border-white/10" />
+      <div className="relative z-10 flex h-full flex-col justify-between gap-10">
+        <div>
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-white/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+            {feature.label}
+          </div>
+          <h3 className="max-w-sm font-syne text-3xl font-black leading-tight text-white sm:text-4xl">{feature.title}</h3>
+          <p className="mt-5 max-w-md text-sm font-medium leading-relaxed text-gray-300 sm:text-base">{feature.desc}</p>
+        </div>
+        <div className="flex items-center justify-between border-t border-white/10 pt-5">
+          <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/50">Built layer</span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-black">{feature.stat}</span>
+        </div>
+      </div>
+    </article>
+  </FadeIn>
+)
+
+const EngineeringLayer = ({ layer, index }) => (
+  <FadeIn delay={index * 0.07} yOffset={24}>
+    <div className="group relative grid gap-4 border-t border-white/10 py-7 sm:grid-cols-[0.4fr_1fr_0.35fr] sm:items-center">
+      <div className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-[var(--accent)]">0{index + 1}</div>
+      <div>
+        <h3 className="font-syne text-2xl font-black text-white sm:text-3xl">{layer.title}</h3>
+        <p className="mt-3 max-w-2xl text-sm font-medium leading-relaxed text-gray-400 sm:text-base">{layer.detail}</p>
+      </div>
+      <div className="justify-self-start rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-gray-300 sm:justify-self-end">
+        {layer.signal}
+      </div>
+    </div>
+  </FadeIn>
+)
+
+const CraftShowcase = () => (
+  <section className="relative z-20 overflow-hidden bg-[#020203] px-4 py-24 sm:px-8 sm:py-32">
+    <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:72px_72px] opacity-30 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_45%,#000_20%,transparent_80%)]" />
+    <div className="relative mx-auto max-w-7xl">
+      <FadeIn>
+        <div className="mb-16 max-w-3xl">
+          <span className="mb-5 inline-flex rounded-full border border-fuchsia-400/20 bg-fuchsia-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-[0.24em] text-fuchsia-300">
+            Le travail derrière l'écran
+          </span>
+          <h2 className="font-syne text-4xl font-black leading-[1.05] text-white sm:text-6xl">
+            Chaque détail ajoute une vraie sensation de produit fini.
+          </h2>
+        </div>
+      </FadeIn>
+
+      <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <FadeIn>
+          <div className="relative min-h-[520px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#090D15] p-6 sm:p-8">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(75,123,255,0.22),transparent_30%),radial-gradient(circle_at_80%_30%,rgba(236,72,153,0.16),transparent_30%)]" />
+            <div className="relative z-10 flex h-full flex-col justify-between">
+              <div className="flex items-center justify-between border-b border-white/10 pb-5">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">Live campus operating layer</p>
+                  <h3 className="mt-2 font-syne text-2xl font-black text-white">UniPlatform Core</h3>
+                </div>
+                <div className="h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.8)]" />
+              </div>
+
+              <div className="grid gap-4 py-8 sm:grid-cols-2">
+                {['Profiles', 'Posts', 'Reports', 'Jobs', 'Messages', 'AI credits'].map((item, index) => (
+                  <div key={item} className="rounded-2xl border border-white/10 bg-black/25 p-5 backdrop-blur-xl">
+                    <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-fuchsia-400" style={{ width: `${58 + index * 7}%` }} />
+                    </div>
+                    <div className="font-syne text-xl font-black text-white">{item}</div>
+                    <p className="mt-2 text-sm font-medium text-gray-400">Synced through Supabase and protected by app rules.</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 border-t border-white/10 pt-5 text-center">
+                <div>
+                  <div className="font-syne text-3xl font-black text-emerald-300">19+</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">tables</div>
+                </div>
+                <div>
+                  <div className="font-syne text-3xl font-black text-blue-300">6</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">channels</div>
+                </div>
+                <div>
+                  <div className="font-syne text-3xl font-black text-amber-300">1</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">desktop</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+
+        <div className="grid gap-5">
+          <FadeIn delay={0.08}>
+            <div className="rounded-[2rem] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-red-300">Radar workflow</p>
+              <h3 className="mt-3 font-syne text-3xl font-black text-white">Signaler. Vérifier. Agir.</h3>
+              <div className="mt-7 space-y-4">
+                {['Incident publié', 'Votes communautaires', 'Admin Command Center'].map((step, index) => (
+                  <div key={step} className="flex items-center gap-4">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-red-500/15 text-sm font-black text-red-300">{index + 1}</div>
+                    <div className="h-px flex-1 bg-white/10" />
+                    <span className="text-sm font-bold text-gray-300">{step}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </FadeIn>
+          <FadeIn delay={0.16}>
+            <div className="rounded-[2rem] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-emerald-300">Student economy</p>
+              <h3 className="mt-3 font-syne text-3xl font-black text-white">Le freelance n'est pas un extra.</h3>
+              <p className="mt-4 text-sm font-medium leading-relaxed text-gray-400">
+                Missions, candidatures et profils talent donnent à UniPlatform une dimension professionnelle directement liée à la vie étudiante.
+              </p>
+            </div>
+          </FadeIn>
+        </div>
+      </div>
+    </div>
+  </section>
 )
 
 const VerifiedBadge = ({ className = "w-3.5 h-3.5 inline-block ml-1 text-[var(--accent)]" }) => (
@@ -186,9 +366,9 @@ export default function Home() {
   const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
   const textOpacity = useTransform(heroScroll, [0, 0.3], [1, 0])
   const textY = useTransform(heroScroll, [0, 0.3], ['0vh', '-10vh'])
-  const heroScale = useTransform(heroScroll, [0, 0.5], [1.1, 0.85])
+  const heroScale = useTransform(heroScroll, [0, 0.5], [0.94, 0.85])
   const heroRotateX = useTransform(heroScroll, [0, 0.5], [0, 22]) 
-  const heroY = useTransform(heroScroll, [0, 0.5], ['25vh', '5vh']) 
+  const heroY = useTransform(heroScroll, [0, 0.5], ['58vh', '8vh']) 
   const heroOpacity = useTransform(heroScroll, [0.6, 0.9], [1, 0]) 
   const heroBlur = useTransform(heroScroll, v => `blur(${v > 0.6 ? (v - 0.6) * 40 : 0}px)`)
   const heroOverlay = useTransform(heroScroll, [0, 0.8], [0, 0.8])
@@ -249,22 +429,30 @@ export default function Home() {
               <div className="absolute bottom-1/4 right-[10%] w-[50vw] h-[50vw] max-w-[700px] bg-purple-600/15 rounded-full blur-[150px] mix-blend-screen animate-[pulse_10s_infinite]" />
             </motion.div>
 
-            <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute z-20 flex flex-col items-center text-center px-4 pointer-events-none mt-[-20vh] sm:mt-[-30vh]">
+            <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute z-20 flex flex-col items-center text-center px-4 pointer-events-none mt-[-19vh] sm:mt-[-24vh]">
               <div className="px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] text-[9px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-6 sm:mb-8 backdrop-blur-md flex items-center gap-2 shadow-[0_0_20px_var(--accent-glow)]">
                 <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] animate-pulse"></span> Projet de Fin d'Études • FSM 2026
               </div>
-              <h1 className="text-4xl sm:text-7xl lg:text-[6.5rem] font-black font-syne tracking-tighter mb-4 sm:mb-6 drop-shadow-2xl leading-[1.05]">
+              <h1 className="max-w-6xl text-4xl sm:text-6xl lg:text-[4.9rem] xl:text-[5.8rem] font-black font-syne tracking-tighter mb-4 sm:mb-6 drop-shadow-2xl leading-[1.05]">
                 Le Campus Digital,<br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#4B7BFF] via-[#8b5cf6] to-[#ec4899] filter drop-shadow-[0_0_30px_rgba(139,92,246,0.3)]">
                   sans compromis.
                 </span>
               </h1>
+              <p className="max-w-3xl text-sm sm:text-xl font-medium leading-relaxed text-gray-300">
+                Une plateforme PFA complète: communauté, Radar FSM, freelance, messagerie, IA, modération et client desktop.
+              </p>
+              <div className="mt-8 hidden flex-wrap items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/55 sm:flex">
+                {PRODUCT_SIGNALS.slice(0, 5).map((signal) => (
+                  <span key={signal} className="border-b border-white/20 px-1 pb-1">{signal}</span>
+                ))}
+              </div>
             </motion.div>
 
             {/* LE MOCKUP PC */}
             <motion.div 
               style={{ scale: heroScale, y: heroY, rotateX: heroRotateX, opacity: heroOpacity, filter: heroBlur, transformOrigin: "50% 50%" }}
-              className="absolute z-10 w-[95vw] max-w-6xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/5 will-change-transform"
+              className="absolute z-10 w-[94vw] max-w-5xl xl:max-w-6xl aspect-[16/10] rounded-t-[1.5rem] sm:rounded-t-[2.5rem] border border-gray-800 bg-[#07090F] shadow-[0_50px_100px_rgba(0,0,0,0.9),inset_0_1px_1px_rgba(255,255,255,0.1)] flex flex-col transform-gpu preserve-3d ring-1 ring-white/5 will-change-transform"
             >
               <motion.div style={{ opacity: heroOverlay }} className="absolute inset-0 bg-black z-50 pointer-events-none rounded-t-[1.5rem] sm:rounded-t-[2.5rem]"></motion.div>
               
@@ -291,6 +479,71 @@ export default function Home() {
             </motion.div>
           </div>
         </section>
+
+        {/* --- PRODUCT PROOF --- */}
+        <section className="relative z-20 bg-[#030407] px-4 py-24 sm:px-8 sm:py-32">
+          <div className="mx-auto max-w-7xl">
+            <FadeIn>
+              <div className="mb-14 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                  <span className="mb-5 inline-flex rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-[0.24em] text-emerald-300">
+                    Travail visible
+                  </span>
+                  <h2 className="max-w-4xl font-syne text-4xl font-black leading-[1.05] text-white sm:text-6xl lg:text-7xl">
+                    Une plateforme pensée comme un vrai produit.
+                  </h2>
+                </div>
+                <p className="max-w-xl text-base font-medium leading-relaxed text-gray-400 sm:text-lg">
+                  Chaque écran raconte une partie du système: communauté, signalement, opportunités, messagerie, modération, IA et livraison desktop.
+                </p>
+              </div>
+            </FadeIn>
+
+            <FadeIn delay={0.05}>
+              <div className="mb-12 flex flex-wrap gap-3">
+                {PRODUCT_SIGNALS.map((signal) => (
+                  <span key={signal} className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-gray-300">
+                    {signal}
+                  </span>
+                ))}
+              </div>
+            </FadeIn>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {FEATURE_PILLARS.map((feature, index) => (
+                <FeaturePillar key={feature.label} feature={feature} index={index} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* --- BUILD STORY --- */}
+        <section className="relative z-20 overflow-hidden border-y border-white/10 bg-[#080B12] px-4 py-24 sm:px-8 sm:py-32">
+          <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_15%_20%,rgba(34,197,94,0.12),transparent_30%),radial-gradient(circle_at_85%_15%,rgba(244,63,94,0.12),transparent_30%),radial-gradient(circle_at_50%_90%,rgba(75,123,255,0.12),transparent_35%)]" />
+          <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+            <FadeIn>
+              <div>
+                <span className="mb-5 inline-flex rounded-full border border-blue-400/20 bg-blue-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-[0.24em] text-blue-300">
+                  Architecture produit
+                </span>
+                <h2 className="font-syne text-4xl font-black leading-[1.05] text-white sm:text-6xl">
+                  Le projet gagne en force quand on voit ses couches.
+                </h2>
+                <p className="mt-6 max-w-xl text-base font-medium leading-relaxed text-gray-400 sm:text-lg">
+                  Derrière l’interface, UniPlatform assemble identité sécurisée, synchronisation realtime, gouvernance admin, assistance IA et distribution native.
+                </p>
+              </div>
+            </FadeIn>
+
+            <div>
+              {ENGINEERING_LAYERS.map((layer, index) => (
+                <EngineeringLayer key={layer.title} layer={layer} index={index} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <CraftShowcase />
 
         {/* --- SCROLL HORIZONTAL TIMELINE (OPTIMISÉ AVEC DRY MAP) --- */}
         <section ref={horizontalRef} className="relative h-[400vh] w-full bg-[#020203] z-20 border-t border-white/5">
