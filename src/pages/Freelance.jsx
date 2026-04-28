@@ -2,162 +2,197 @@ import { Link } from 'react-router-dom'
 import { useTheme } from '../context/ThemeContext'
 import Navbar from '../components/Navbar'
 
+const journeys = [
+  {
+    to: '/freelance/jobs',
+    accent: 'blue',
+    label: 'Freelancer',
+    title: 'Explorer les missions',
+    description: 'Trouvez des projets campus, proposez vos compétences et construisez un portfolio visible par la communauté FSM.',
+    action: 'Voir le marché',
+    stats: ['Missions campus', 'Pitch rapide', 'Portfolio actif']
+  },
+  {
+    to: '/freelance/client',
+    accent: 'emerald',
+    label: 'Client',
+    title: 'Recruter un talent',
+    description: 'Publiez un besoin, comparez les candidatures et contactez directement les étudiants les plus adaptés à votre projet.',
+    action: 'Ouvrir le studio',
+    stats: ['Brief guidé', 'Candidatures triées', 'Suivi simple']
+  }
+]
+
+const IconBriefcase = () => (
+  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M10 6V5a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v1m-9 4.5A22.8 22.8 0 0 0 12 12a22.8 22.8 0 0 0 7-1.5M6 6h12a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a2 2 0 0 1 2-2Z" />
+  </svg>
+)
+
+const IconUsers = () => (
+  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 19c0-2.2-1.8-4-4-4s-4 1.8-4 4m8-10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm3.5 9.5c1-.7 1.5-1.7 1.5-3 0-1.9-1.1-3.5-2.7-4.2M4.5 18.5c-1-.7-1.5-1.7-1.5-3 0-1.9 1.1-3.5 2.7-4.2" />
+  </svg>
+)
+
+const IconNetwork = () => (
+  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm10-14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9.6 6.5l4.8 11M14.4 6.5l-4.8 11" />
+  </svg>
+)
+
+const iconByAccent = {
+  blue: <IconBriefcase />,
+  emerald: <IconUsers />
+}
+
 export default function Freelance() {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
 
   return (
-    <div className={`h-screen flex flex-col relative overflow-hidden transition-colors duration-700 ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#FAFAFA] text-gray-900'}`}>
-      
-      {/* --- CUSTOM SCOPED ANIMATIONS --- */}
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes gradientShift {
+    <div className={`min-h-screen flex flex-col overflow-x-hidden transition-colors duration-500 ${isDark ? 'bg-[#07090F] text-white' : 'bg-[#F6F8FC] text-gray-950'}`}>
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes freelanceGradient {
           0% { background-position: 0% 50%; }
           50% { background-position: 100% 50%; }
           100% { background-position: 0% 50%; }
         }
-        @keyframes float {
-          0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-12px) rotate(2deg); }
+        @keyframes freelancePanelIn {
+          from { opacity: 0; transform: translateY(18px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
-        @keyframes floatReverse {
-          0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(12px) rotate(-2deg); }
+        @keyframes freelanceSheen {
+          from { transform: translateX(-120%); }
+          to { transform: translateX(120%); }
         }
-        .animate-gradient-text {
-          background-size: 200% auto;
-          animation: gradientShift 4s ease infinite;
+        .freelance-gradient-text {
+          background-size: 220% auto;
+          animation: freelanceGradient 7s ease infinite;
         }
-        .animate-float {
-          animation: float 5s ease-in-out infinite;
+        .freelance-panel-in {
+          opacity: 0;
+          animation: freelancePanelIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        .animate-float-delayed {
-          animation: floatReverse 6s ease-in-out infinite;
+        .freelance-sheen {
+          animation: freelanceSheen 1.2s ease;
         }
-      `}} />
+      ` }} />
 
       <Navbar />
 
-      {/* --- PREMIUM BACKGROUND EFFECTS --- */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="uni-grid opacity-30"></div>
-        {/* Floating, pulsing orbs */}
-        <div className="absolute top-1/4 left-1/4 w-[400px] h-[400px] bg-[var(--accent)]/15 blur-[100px] rounded-full mix-blend-screen animate-float"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-[300px] h-[300px] bg-emerald-500/15 blur-[100px] rounded-full mix-blend-screen animate-float-delayed"></div>
-      </div>
+      <main className="relative flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute inset-0 uni-grid opacity-50" />
+          <div className={`absolute inset-0 ${isDark ? 'bg-[linear-gradient(135deg,rgba(75,123,255,0.13),transparent_34%,rgba(16,185,129,0.09)_68%,transparent)]' : 'bg-[linear-gradient(135deg,rgba(58,106,255,0.12),transparent_36%,rgba(16,185,129,0.11)_72%,transparent)]'}`} />
+          <div className={`absolute inset-x-0 top-0 h-40 ${isDark ? 'bg-gradient-to-b from-[#07090F] to-transparent' : 'bg-gradient-to-b from-[#F6F8FC] to-transparent'}`} />
+        </div>
 
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-2 w-full max-w-5xl mx-auto relative z-10">
-        
-        {/* --- HEADER SECTION --- */}
-        <div className="text-center mb-8 animate-smooth-appear">
-          <div className="inline-flex items-center justify-center p-1 rounded-full mb-4 border backdrop-blur-md shadow-sm hover:scale-105 transition-transform duration-500 cursor-default" style={{ borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)', backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.5)' }}>
-            <span className="px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-full bg-[var(--accent)] text-white shadow-[0_0_15px_rgba(var(--accent-rgb),0.4)]">
-              Nouveau
-            </span>
-            <span className={`px-3 text-[11px] font-bold ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+        <section className="relative z-10 mx-auto flex min-h-[calc(100vh-9rem)] w-full max-w-6xl flex-col justify-center gap-8">
+          <div className="freelance-panel-in max-w-3xl" style={{ animationDelay: '0.02s' }}>
+            <div className={`mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-widest backdrop-blur-xl ${isDark ? 'border-white/10 bg-white/[0.04] text-gray-300' : 'border-black/10 bg-white/70 text-gray-600 shadow-sm'}`}>
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]" />
               UniPlatform Studio
-            </span>
-          </div>
-          
-          <h1 className="text-4xl md:text-6xl font-black font-syne mb-3 tracking-tighter leading-[1.1]">
-            Le Talent FSM, <br />
-            {/* Shimmering Animated Gradient Text */}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] via-cyan-400 to-[var(--accent)] drop-shadow-sm animate-gradient-text inline-block">
-              Sans Limites.
-            </span>
-          </h1>
-          <p className={`text-sm md:text-base max-w-lg mx-auto font-medium leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-            Là où les amateurs lâchent, les pros prennent le contrôle
+            </div>
+
+            <h1 className="font-syne text-4xl font-black leading-[1.04] tracking-normal sm:text-5xl lg:text-7xl">
+              Le talent FSM,
+              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] via-cyan-400 to-emerald-400 freelance-gradient-text">
+                prêt à travailler.
+              </span>
+            </h1>
+
+            <p className={`mt-5 max-w-2xl text-base font-medium leading-8 sm:text-lg ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
+              Un espace plus direct pour trouver une mission, publier un besoin ou rejoindre le réseau pro des étudiants.
             </p>
-          <p className={`text-sm md:text-base max-w-lg mx-auto font-medium leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-            L'écosystème professionnel exclusif aux étudiants de la FSM. 
-            Choisissez votre voie pour commencer.
-          </p>
-        </div>
+          </div>
 
-        {/* --- INTERACTIVE CARDS GRID --- */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-4xl animate-smooth-appear" style={{ animationDelay: '0.1s' }}>
-          
-          {/* CARD 1: FREELANCER */}
-          <Link 
-            to="/freelance/jobs" 
-            className={`group relative p-6 rounded-[1.5rem] border backdrop-blur-xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(var(--accent-rgb),0.15)] ${isDark ? 'bg-[#11131A]/60 border-gray-800 hover:border-[var(--accent)]/50' : 'bg-white/60 border-gray-200 hover:border-[var(--accent)]/50'}`}
-          >
-            {/* Corner Glow that expands on hover */}
-            <div className="absolute -top-10 -right-10 w-32 h-32 bg-[var(--accent)]/20 rounded-full blur-2xl group-hover:bg-[var(--accent)]/30 group-hover:scale-150 transition-all duration-700 ease-out"></div>
-            
-            <div className="relative z-10 flex flex-col h-full">
-              {/* Floating Icon Container */}
-              <div className="w-12 h-12 rounded-xl bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center mb-4 group-hover:scale-110 group-hover:-rotate-6 transition-all duration-500 shadow-inner animate-float">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-              </div>
-              
-              <h2 className="text-xl font-bold font-syne mb-2 group-hover:text-[var(--accent)] transition-colors duration-300">
-                Explorer les Missions
-              </h2>
-              <p className={`text-[13px] leading-relaxed mb-6 flex-grow transition-opacity duration-300 group-hover:opacity-90 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                Parcourez les offres du campus, monétisez vos compétences et enrichissez votre portfolio.
-              </p>
-              
-              <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--accent)] mt-auto">
-                <span className="relative overflow-hidden pb-0.5">
-                  Accéder au marché
-                  <span className="absolute left-0 bottom-0 w-full h-[2px] bg-[var(--accent)] -translate-x-full group-hover:translate-x-0 transition-transform duration-500 ease-out"></span>
+          <div className="grid gap-4 lg:grid-cols-[1fr_1fr_0.76fr] lg:items-stretch">
+            {journeys.map((item, index) => {
+              const isEmerald = item.accent === 'emerald'
+              const accentClass = isEmerald ? 'text-emerald-400' : 'text-[var(--accent)]'
+              const bgClass = isEmerald ? 'bg-emerald-500/10' : 'bg-[var(--accent-dim)]'
+              const hoverBorder = isEmerald ? 'hover:border-emerald-400/50 hover:shadow-emerald-950/20' : 'hover:border-[var(--accent)]/50 hover:shadow-blue-950/20'
+
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`group freelance-panel-in relative min-h-[320px] overflow-hidden rounded-2xl border p-6 shadow-xl shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${hoverBorder} ${isDark ? 'border-white/10 bg-[#10141E]/80' : 'border-gray-200 bg-white/85'}`}
+                  style={{ animationDelay: `${0.12 + index * 0.08}s` }}
+                >
+                  <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <div className="freelance-sheen absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                  </div>
+
+                  <div className="relative flex h-full flex-col">
+                    <div className="mb-7 flex items-start justify-between gap-4">
+                      <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${bgClass} ${accentClass} transition-transform duration-300 group-hover:scale-105`}>
+                        {iconByAccent[item.accent]}
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest ${isDark ? 'bg-white/5 text-gray-400' : 'bg-gray-100 text-gray-500'}`}>
+                        {item.label}
+                      </span>
+                    </div>
+
+                    <h2 className="font-syne text-2xl font-black tracking-normal transition-colors duration-300 group-hover:text-[var(--accent)]">
+                      {item.title}
+                    </h2>
+                    <p className={`mt-3 flex-1 text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {item.description}
+                    </p>
+
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      {item.stats.map(stat => (
+                        <span key={stat} className={`rounded-full border px-3 py-1 text-[11px] font-bold ${isDark ? 'border-white/10 bg-white/[0.03] text-gray-300' : 'border-gray-200 bg-gray-50 text-gray-600'}`}>
+                          {stat}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className={`mt-8 flex items-center justify-between border-t pt-5 ${isDark ? 'border-white/10' : 'border-gray-100'}`}>
+                      <span className={`text-sm font-black ${isEmerald ? 'text-emerald-400' : 'text-[var(--accent)]'}`}>
+                        {item.action}
+                      </span>
+                      <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-all duration-300 group-hover:translate-x-1 ${isEmerald ? 'bg-emerald-500 text-white' : 'bg-[var(--accent)] text-white'}`}>
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14m-6-6 6 6-6 6" />
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              )
+            })}
+
+            <Link
+              to="/freelance/hub"
+              className={`group freelance-panel-in relative overflow-hidden rounded-2xl border p-6 transition-all duration-300 hover:-translate-y-1 ${isDark ? 'border-white/10 bg-white/[0.04] hover:border-white/25' : 'border-gray-200 bg-white/70 shadow-sm hover:border-gray-300'}`}
+              style={{ animationDelay: '0.3s' }}
+            >
+              <div className="flex h-full min-h-[240px] flex-col">
+                <div className={`mb-6 flex h-12 w-12 items-center justify-center rounded-2xl ${isDark ? 'bg-white/5 text-gray-200' : 'bg-gray-100 text-gray-700'}`}>
+                  <IconNetwork />
+                </div>
+                <span className={`text-[11px] font-black uppercase tracking-widest ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                  Réseau pro
                 </span>
-                {/* Arrow bounces to the right on hover */}
-                <svg className="w-4 h-4 transform group-hover:translate-x-2 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+                <h2 className="mt-3 font-syne text-2xl font-black tracking-normal">
+                  Rejoindre le Hub
+                </h2>
+                <p className={`mt-3 flex-1 text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Partagez vos projets, trouvez des profils à suivre et restez visible dans l’écosystème freelance.
+                </p>
+                <div className="mt-6 flex items-center gap-2 text-sm font-black text-[var(--accent)]">
+                  Ouvrir le réseau
+                  <svg className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14m-6-6 6 6-6 6" />
+                  </svg>
+                </div>
               </div>
-            </div>
-          </Link>
-
-          {/* CARD 2: CLIENT */}
-          <Link 
-            to="/freelance/client" 
-            className={`group relative p-6 rounded-[1.5rem] border backdrop-blur-xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(16,185,129,0.15)] ${isDark ? 'bg-[#11131A]/60 border-gray-800 hover:border-emerald-500/50' : 'bg-white/60 border-gray-200 hover:border-emerald-500/50'}`}
-          >
-            {/* Corner Glow that expands on hover */}
-            <div className="absolute -top-10 -right-10 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl group-hover:bg-emerald-500/30 group-hover:scale-150 transition-all duration-700 ease-out"></div>
-            
-            <div className="relative z-10 flex flex-col h-full">
-              {/* Floating Icon Container */}
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 shadow-inner animate-float-delayed">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-              </div>
-              
-              <h2 className="text-xl font-bold font-syne mb-2 group-hover:text-emerald-500 transition-colors duration-300">
-                Recruter un Talent
-              </h2>
-              <p className={`text-[13px] leading-relaxed mb-6 flex-grow transition-opacity duration-300 group-hover:opacity-90 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                Publiez vos besoins, comparez les candidatures et trouvez l'étudiant parfait pour votre projet.
-              </p>
-              
-              <div className="flex items-center gap-2 text-[13px] font-bold text-emerald-500 mt-auto">
-                <span className="relative overflow-hidden pb-0.5">
-                  Ouvrir le studio client
-                  <span className="absolute left-0 bottom-0 w-full h-[2px] bg-emerald-500 -translate-x-full group-hover:translate-x-0 transition-transform duration-500 ease-out"></span>
-                </span>
-                <svg className="w-4 h-4 transform group-hover:translate-x-2 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
-              </div>
-            </div>
-          </Link>
-
-        </div>
-
-        {/* --- THE MISSING LINK: HUB PRO --- */}
-        <div className="mt-8 animate-smooth-appear" style={{ animationDelay: '0.2s' }}>
-          <Link 
-            to="/freelance/hub" 
-            className={`group flex items-center gap-3 px-5 py-2.5 rounded-full text-[13px] font-bold transition-all border backdrop-blur-md overflow-hidden relative ${isDark ? 'bg-white/5 border-white/10 text-gray-300 hover:text-white hover:border-white/30 hover:shadow-[0_0_20px_rgba(255,255,255,0.1)]' : 'bg-black/5 border-black/10 text-gray-600 hover:text-black hover:border-black/30 hover:shadow-[0_0_20px_rgba(0,0,0,0.05)]'}`}
-          >
-            {/* Shimmer effect that sweeps across the button on hover */}
-            <div className="absolute inset-0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none z-0"></div>
-            
-            <svg className="w-4 h-4 opacity-70 group-hover:text-[var(--accent)] transition-colors relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-            <span className="relative z-10">Ou rejoignez directement le Réseau Pro</span>
-            <span className="transform group-hover:translate-x-1 transition-transform relative z-10">→</span>
-          </Link>
-        </div>
-
+            </Link>
+          </div>
+        </section>
       </main>
     </div>
   )

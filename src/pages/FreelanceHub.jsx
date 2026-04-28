@@ -46,23 +46,47 @@ export default function FreelanceHub() {
   // Interaction States
   const [expandedPosts, setExpandedPosts] = useState({})
   const [savedPosts, setSavedPosts] = useState([]) 
+  const [showSavedOnly, setShowSavedOnly] = useState(false)
+  const [loadingSavedPosts, setLoadingSavedPosts] = useState(true)
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' })
 
   const currentLevel = Math.floor((profile?.xp || 0) / 100)
   const equippedBadge = BADGES.find(b => b.id === profile?.selected_badge)
 
   useEffect(() => {
+    if (!user) return
+
     fetchProPosts()
+    fetchSavedPosts()
     fetchSuggestedTalents()
     
     const sub = supabase.channel('pro-hub')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_posts' }, fetchProPosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_votes' }, fetchProPosts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_comments' }, fetchProPosts)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_saved_posts', filter: `user_id=eq.${user.id}` }, fetchSavedPosts)
       .subscribe()
       
     return () => supabase.removeChannel(sub)
   }, [user])
+
+  async function fetchSavedPosts() {
+    if (!user) return
+
+    setLoadingSavedPosts(true)
+    const { data, error } = await supabase
+      .from('pro_saved_posts')
+      .select('post_id')
+      .eq('user_id', user.id)
+
+    if (!error && data) {
+      setSavedPosts(data.map(item => item.post_id))
+    } else if (error) {
+      console.error('Erreur lors du chargement des posts enregistrés:', error)
+    }
+
+    setLoadingSavedPosts(false)
+  }
 
   async function fetchProPosts() {
     const { data, error } = await supabase
@@ -174,12 +198,35 @@ export default function FreelanceHub() {
     else await supabase.from('pro_votes').insert({ post_id: postId, user_id: user.id, vote_type: voteValue });
   }
 
-  const toggleSavePost = (postId) => {
-    if (savedPosts.includes(postId)) {
-      setSavedPosts(savedPosts.filter(id => id !== postId))
+  const toggleSavePost = async (postId) => {
+    if (!user) return
+
+    const isAlreadySaved = savedPosts.includes(postId)
+    const nextSavedPosts = isAlreadySaved
+      ? savedPosts.filter(id => id !== postId)
+      : [...savedPosts, postId]
+
+    setSavedPosts(nextSavedPosts)
+
+    const { error } = isAlreadySaved
+      ? await supabase
+        .from('pro_saved_posts')
+        .delete()
+        .match({ user_id: user.id, post_id: postId })
+      : await supabase
+        .from('pro_saved_posts')
+        .insert([{ user_id: user.id, post_id: postId }])
+
+    if (error) {
+      console.error('Erreur sauvegarde post:', error)
+      setSavedPosts(savedPosts)
+      showToast("Impossible de synchroniser l'enregistrement", 'error')
+      return
+    }
+
+    if (isAlreadySaved) {
       showToast("Post retiré de vos éléments enregistrés", 'info')
     } else {
-      setSavedPosts([...savedPosts, postId])
       showToast("Post enregistré avec succès", 'success')
     }
   }
@@ -267,6 +314,10 @@ export default function FreelanceHub() {
     </div>
   )
 
+  const displayedPosts = showSavedOnly
+    ? posts.filter(post => savedPosts.includes(post.id))
+    : posts
+
   return (
     <div className="h-full w-full overflow-y-auto custom-scrollbar animate-smooth-appear bg-transparent">
       
@@ -326,9 +377,11 @@ export default function FreelanceHub() {
            {/* Menu LinkedIn / Reddit Style */}
            <div className={`rounded-[1.5rem] border overflow-hidden sticky top-[380px] transition-all duration-300 ${isDark ? 'bg-[#11131A] border-gray-800/60 shadow-lg' : 'bg-white border-gray-200 shadow-sm'}`}>
               <div className="flex flex-col p-2">
-                <button onClick={() => handleFeatureNotReady('Éléments enregistrés')} className={`flex items-center justify-between p-3 rounded-xl text-sm font-bold transition-all active:scale-95 ${isDark ? 'hover:bg-white/5 text-gray-300' : 'hover:bg-gray-100 text-gray-700'}`}>
-                  <span className="flex items-center gap-3"><svg className="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg> Éléments enregistrés</span>
-                  {savedPosts.length > 0 && <span className="bg-[var(--accent)] text-white text-[10px] px-2 py-0.5 rounded-full">{savedPosts.length}</span>}
+                <button onClick={() => setShowSavedOnly(current => !current)} className={`flex items-center justify-between p-3 rounded-xl text-sm font-bold transition-all active:scale-95 ${showSavedOnly ? 'bg-[var(--accent-dim)] text-[var(--accent)]' : isDark ? 'hover:bg-white/5 text-gray-300' : 'hover:bg-gray-100 text-gray-700'}`}>
+                  <span className="flex items-center gap-3"><svg className={`w-5 h-5 ${showSavedOnly ? 'text-[var(--accent)]' : 'text-gray-400'}`} fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg> Éléments enregistrés</span>
+                  <span className={`${savedPosts.length > 0 ? 'bg-[var(--accent)] text-white' : isDark ? 'bg-white/5 text-gray-500' : 'bg-gray-100 text-gray-400'} text-[10px] px-2 py-0.5 rounded-full`}>
+                    {loadingSavedPosts ? '...' : savedPosts.length}
+                  </span>
                 </button>
                 <button onClick={() => handleFeatureNotReady('Groupes')} className={`flex items-center justify-between p-3 rounded-xl text-sm font-bold transition-all active:scale-95 ${isDark ? 'hover:bg-white/5 text-gray-300' : 'hover:bg-gray-100 text-gray-700'}`}>
                   <span className="flex items-center gap-3"><svg className="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91zM12 11c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/></svg> Groupes</span>
@@ -424,7 +477,10 @@ export default function FreelanceHub() {
 
           <div className="flex items-center justify-between px-2 my-1">
              <div className={`h-px flex-1 transition-colors ${isDark ? 'bg-gray-800' : 'bg-gray-300'}`}></div>
-             <span className={`text-[11px] uppercase tracking-widest px-3 font-bold transition-colors ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Fil d'actualité : <strong className="text-[var(--accent)]">Réseau Pro</strong></span>
+             <span className={`text-[11px] uppercase tracking-widest px-3 font-bold transition-colors ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+               {showSavedOnly ? 'Vue : ' : "Fil d'actualité : "}
+               <strong className="text-[var(--accent)]">{showSavedOnly ? 'Éléments enregistrés' : 'Réseau Pro'}</strong>
+             </span>
              <div className={`h-px flex-1 transition-colors ${isDark ? 'bg-gray-800' : 'bg-gray-300'}`}></div>
           </div>
 
@@ -436,9 +492,11 @@ export default function FreelanceHub() {
                 <PostSkeleton />
                 <PostSkeleton />
               </>
-            ) : posts.length === 0 ? (
-              <div className="text-center py-20 opacity-40 font-medium">Le réseau professionnel est calme aujourd'hui.</div>
-            ) : posts.map(post => {
+            ) : displayedPosts.length === 0 ? (
+              <div className="text-center py-20 opacity-40 font-medium">
+                {showSavedOnly ? "Aucun post enregistré pour le moment." : "Le réseau professionnel est calme aujourd'hui."}
+              </div>
+            ) : displayedPosts.map(post => {
               
               const score = post.pro_votes?.reduce((acc, vote) => acc + vote.vote_type, 0) || 0;
               const userVote = post.pro_votes?.find(v => v.user_id === user?.id)?.vote_type || 0;

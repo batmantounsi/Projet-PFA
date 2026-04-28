@@ -1,85 +1,231 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 
-// --- Mock Data Generators for the "Upwork" feel ---
-const generateTags = (category) => {
-  const tags = {
-    'Développement': ['React', 'Next.js', 'Supabase', 'Tailwind', 'API'],
-    'Design': ['Figma', 'Illustrator', 'UI/UX', 'Logo Design', 'Photoshop'],
-    'Rédaction': ['Copywriting', 'SEO', 'Translation', 'Content Creation'],
-    'Soutien': ['Mathematics', 'Physics', 'Programming', 'Language'],
-    'Autre': ['Project Management', 'Consulting', 'Research']
+const categoryMeta = {
+  'Développement': {
+    desc: 'Sites, apps, API, dashboards',
+    tone: 'blue',
+    tags: ['React', 'Supabase', 'Tailwind', 'API', 'Node.js']
+  },
+  Design: {
+    desc: 'Identité, UI/UX, supports visuels',
+    tone: 'violet',
+    tags: ['Figma', 'UI/UX', 'Logo', 'Branding', 'Photoshop']
+  },
+  Rédaction: {
+    desc: 'Articles, traduction, SEO',
+    tone: 'amber',
+    tags: ['Copywriting', 'SEO', 'Traduction', 'Documentation', 'Content']
+  },
+  Soutien: {
+    desc: 'Cours, devoirs, accompagnement',
+    tone: 'emerald',
+    tags: ['Maths', 'Physique', 'Programmation', 'Langues', 'Mentorat']
+  },
+  Autre: {
+    desc: 'Recherche, conseil, gestion',
+    tone: 'slate',
+    tags: ['Recherche', 'Conseil', 'Organisation', 'Présentation', 'Support']
   }
-  const available = tags[category] || tags['Autre']
-  return available.sort(() => 0.5 - Math.random()).slice(0, 3)
 }
 
-const getExperienceLevel = (budget) => {
-  if (budget < 100) return 'Débutant'
-  if (budget < 500) return 'Intermédiaire'
-  return 'Expert'
+const categories = Object.entries(categoryMeta).map(([name, meta]) => ({ name, ...meta }))
+
+const toneClasses = {
+  blue: {
+    icon: 'bg-blue-500/10 text-blue-400',
+    border: 'hover:border-blue-400/50',
+    glow: 'hover:shadow-blue-950/20',
+    pill: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+  },
+  violet: {
+    icon: 'bg-violet-500/10 text-violet-400',
+    border: 'hover:border-violet-400/50',
+    glow: 'hover:shadow-violet-950/20',
+    pill: 'bg-violet-500/10 text-violet-400 border-violet-500/20'
+  },
+  amber: {
+    icon: 'bg-amber-500/10 text-amber-400',
+    border: 'hover:border-amber-400/50',
+    glow: 'hover:shadow-amber-950/20',
+    pill: 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+  },
+  emerald: {
+    icon: 'bg-emerald-500/10 text-emerald-400',
+    border: 'hover:border-emerald-400/50',
+    glow: 'hover:shadow-emerald-950/20',
+    pill: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+  },
+  slate: {
+    icon: 'bg-slate-500/10 text-slate-300',
+    border: 'hover:border-slate-400/50',
+    glow: 'hover:shadow-slate-950/20',
+    pill: 'bg-slate-500/10 text-slate-300 border-slate-500/20'
+  }
 }
+
+const formatBudget = (value) => {
+  const amount = Number(value || 0)
+  return `${amount.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} DT`
+}
+
+const getTags = (category, title = '') => {
+  const baseTags = categoryMeta[category]?.tags || categoryMeta.Autre.tags
+  const seed = Array.from(title || category).reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  return [0, 1, 2].map(offset => baseTags[(seed + offset) % baseTags.length])
+}
+
+const timeAgo = (dateString) => {
+  const date = new Date(dateString)
+  const seconds = Math.round((new Date() - date) / 1000)
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.round(minutes / 60)
+  const days = Math.round(hours / 24)
+
+  if (seconds < 60) return "à l'instant"
+  if (minutes < 60) return `${minutes} min`
+  if (hours < 24) return `${hours} h`
+  if (days === 1) return 'Hier'
+  return date.toLocaleDateString('fr-FR')
+}
+
+const CategoryIcon = ({ tone }) => {
+  const common = 'w-7 h-7'
+  if (tone === 'violet') {
+    return (
+      <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="m4 16 4.6-9.2A2 2 0 0 1 10.4 5h3.2a2 2 0 0 1 1.8 1.1L20 16m-4-4H8m10 7H6a2 2 0 0 1-2-2v-1h16v1a2 2 0 0 1-2 2Z" />
+      </svg>
+    )
+  }
+  if (tone === 'amber') {
+    return (
+      <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5 19h14M7 17l8.8-8.8a2.1 2.1 0 0 1 3 3L10 20H7v-3Zm8-8 3 3" />
+      </svg>
+    )
+  }
+  if (tone === 'emerald') {
+    return (
+      <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 19.5V6.8A2.8 2.8 0 0 1 6.8 4H20v14H6.8A2.8 2.8 0 0 0 4 20.8m0-1.3A2.5 2.5 0 0 0 6.5 22H20M8 8h8M8 12h6" />
+      </svg>
+    )
+  }
+  if (tone === 'slate') {
+    return (
+      <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 3v18m9-9H3m15.4-6.4L5.6 18.4m12.8 0L5.6 5.6" />
+      </svg>
+    )
+  }
+  return (
+    <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 9 4 12l4 3m8-6 4 3-4 3M14 5l-4 14" />
+    </svg>
+  )
+}
+
+const JobSkeleton = ({ isDark }) => (
+  <div className={`relative min-h-[340px] overflow-hidden rounded-3xl border p-6 ${isDark ? 'border-white/10 bg-[#10141E]/70' : 'border-gray-200 bg-white'}`}>
+    <div className={`absolute inset-0 animate-shimmer ${isDark ? 'bg-gradient-to-r from-transparent via-white/[0.035] to-transparent' : 'bg-gradient-to-r from-transparent via-black/[0.035] to-transparent'}`} />
+    <div className={`h-7 w-32 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+    <div className={`mt-5 h-7 w-3/4 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+    <div className={`mt-3 h-4 w-1/2 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+    <div className={`mt-8 h-24 rounded-2xl ${isDark ? 'bg-white/5' : 'bg-gray-50'}`} />
+    <div className="mt-6 flex gap-2">
+      <div className={`h-8 w-20 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+      <div className={`h-8 w-24 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+      <div className={`h-8 w-16 rounded-full ${isDark ? 'bg-white/10' : 'bg-gray-100'}`} />
+    </div>
+  </div>
+)
 
 export default function FreelanceJobs() {
   const { user } = useAuth()
   const { theme } = useTheme()
-  const navigate = useNavigate()
   const isDark = theme === 'dark'
 
   const [activeCategory, setActiveCategory] = useState(null)
   const [jobs, setJobs] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [applicationStatusByJob, setApplicationStatusByJob] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState(null)
   const [search, setSearch] = useState('')
-
-  // Application Modal States
+  const [minBudget, setMinBudget] = useState('')
+  const [maxBudget, setMaxBudget] = useState('')
+  const [sortBy, setSortBy] = useState('recent')
   const [applyingJob, setApplyingJob] = useState(null)
   const [coverLetter, setCoverLetter] = useState('')
   const [isSubmittingApp, setIsSubmittingApp] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
 
-  const categories = [
-    { name: 'Développement', icon: '💻', desc: 'Web, Mobile, Logiciel' },
-    { name: 'Design', icon: '🎨', desc: 'Logos, UI/UX, Illustration' },
-    { name: 'Rédaction', icon: '✍️', desc: 'Articles, Traduction, SEO' },
-    { name: 'Soutien', icon: '📚', desc: 'Cours, Aide aux devoirs' },
-    { name: 'Autre', icon: '🚀', desc: 'Tout le reste' }
-  ]
-
   useEffect(() => {
-    if (activeCategory) fetchJobs()
-  }, [activeCategory])
+    if (!activeCategory) return
 
-  async function fetchJobs() {
-    setLoading(true)
+    fetchJobs({ category: activeCategory })
+    const sub = supabase.channel(`freelance-jobs-${activeCategory}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, () => {
+        fetchJobs({ category: activeCategory, silent: true })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'job_applications' }, () => {
+        fetchJobs({ category: activeCategory, silent: true })
+      })
+      .subscribe()
+
+    return () => supabase.removeChannel(sub)
+  }, [activeCategory, user?.id])
+
+  async function fetchJobs({ category = activeCategory, silent = false } = {}) {
+    if (!category) return
+    if (silent) setSyncing(true)
+    else setLoading(true)
+
     let query = supabase
       .from('jobs')
       .select('*, profiles:author_id(full_name, username, avatar_url, is_verified)')
       .order('created_at', { ascending: false })
-    
-    if (activeCategory !== 'Tous') {
-      query = query.eq('category', activeCategory)
+
+    if (category !== 'Tous') {
+      query = query.eq('category', category)
     }
-    
+
     const { data, error } = await query
-    
+
     if (!error && data) {
-      const enhancedData = data.map(job => ({
+      const enhancedJobs = data.map(job => ({
         ...job,
-        tags: generateTags(job.category),
-        experience: getExperienceLevel(job.budget)
+        tags: getTags(job.category, job.title)
       }))
-      setJobs(enhancedData)
+      setJobs(enhancedJobs)
+
+      if (user?.id && enhancedJobs.length > 0) {
+        const { data: applications } = await supabase
+          .from('job_applications')
+          .select('job_id, status')
+          .eq('applicant_id', user.id)
+          .in('job_id', enhancedJobs.map(job => job.id))
+
+        if (applications) {
+          setApplicationStatusByJob(Object.fromEntries(applications.map(app => [app.job_id, app.status])))
+        }
+      } else {
+        setApplicationStatusByJob({})
+      }
+
+      setLastSyncedAt(new Date())
     }
+
     setLoading(false)
+    setSyncing(false)
   }
 
-  // Handle Application Submission
-  const handleApply = async (e) => {
-    e.preventDefault()
-    if (!coverLetter.trim() || !applyingJob) return
+  const handleApply = async (event) => {
+    event.preventDefault()
+    if (!coverLetter.trim() || !applyingJob || applicationStatusByJob[applyingJob.id]) return
     setIsSubmittingApp(true)
 
     const { error } = await supabase.from('job_applications').insert([{
@@ -90,196 +236,394 @@ export default function FreelanceJobs() {
     }])
 
     if (!error) {
-      setSuccessMessage(`Votre candidature pour "${applyingJob.title}" a été envoyée avec succès !`)
+      setApplicationStatusByJob(current => ({ ...current, [applyingJob.id]: 'pending' }))
+      setSuccessMessage(`Votre candidature pour "${applyingJob.title}" a été envoyée avec succès.`)
       setApplyingJob(null)
       setCoverLetter('')
-      setTimeout(() => setSuccessMessage(''), 5000) 
+      fetchJobs({ silent: true })
+      setTimeout(() => setSuccessMessage(''), 5000)
     } else {
       alert("Erreur lors de l'envoi de la candidature : " + error.message)
     }
     setIsSubmittingApp(false)
   }
 
-  const filteredJobs = jobs.filter(j => j.title.toLowerCase().includes(search.toLowerCase()))
+  const filteredJobs = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    const min = minBudget === '' ? null : Number(minBudget)
+    const max = maxBudget === '' ? null : Number(maxBudget)
 
-  // ==========================================
-  // VIEW 1: CATEGORY SELECTION
-  // ==========================================
+    return jobs
+      .filter(job => {
+        const budget = Number(job.budget || 0)
+        const matchesSearch = !query || [
+          job.title,
+          job.description,
+          job.category,
+          job.profiles?.full_name,
+          ...(job.tags || [])
+        ].filter(Boolean).join(' ').toLowerCase().includes(query)
+        const matchesMin = min === null || budget >= min
+        const matchesMax = max === null || budget <= max
+        return matchesSearch && matchesMin && matchesMax
+      })
+      .sort((a, b) => {
+        if (sortBy === 'budget-high') return Number(b.budget || 0) - Number(a.budget || 0)
+        if (sortBy === 'budget-low') return Number(a.budget || 0) - Number(b.budget || 0)
+        return new Date(b.created_at) - new Date(a.created_at)
+      })
+  }, [jobs, search, minBudget, maxBudget, sortBy])
+
+  const totalBudget = filteredJobs.reduce((sum, job) => sum + Number(job.budget || 0), 0)
+  const averageBudget = filteredJobs.length ? Math.round(totalBudget / filteredJobs.length) : 0
+  const hasActiveFilters = Boolean(search || minBudget || maxBudget || sortBy !== 'recent')
+
+  const resetFilters = () => {
+    setSearch('')
+    setMinBudget('')
+    setMaxBudget('')
+    setSortBy('recent')
+  }
+
   if (!activeCategory) {
     return (
-      <div className="h-full w-full flex flex-col items-center justify-center p-6 animate-smooth-appear relative">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--accent)]/5 blur-[100px] rounded-full pointer-events-none"></div>
-        
-        <div className="text-center mb-12 relative z-10">
-          <h1 className="text-4xl md:text-5xl font-black font-syne mb-4">Trouvez votre prochaine <span className="text-[var(--accent)]">Mission.</span></h1>
-          <p className={`text-lg font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Dans quel domaine souhaitez-vous proposer vos services aujourd'hui ?</p>
+      <div className="relative min-h-full w-full overflow-hidden px-4 py-8 sm:px-6 lg:px-10">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute inset-0 uni-grid opacity-40" />
+          <div className={`absolute inset-0 ${isDark ? 'bg-[linear-gradient(135deg,rgba(75,123,255,0.10),transparent_38%,rgba(16,185,129,0.08)_76%,transparent)]' : 'bg-[linear-gradient(135deg,rgba(58,106,255,0.10),transparent_38%,rgba(16,185,129,0.09)_76%,transparent)]'}`} />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl w-full relative z-10">
-          {categories.map(cat => (
-            <button 
-              key={cat.name} 
-              onClick={() => setActiveCategory(cat.name)}
-              className={`group text-left p-8 rounded-[2rem] border transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${isDark ? 'bg-[#11131A] border-gray-800 hover:border-[var(--accent)]/50 hover:shadow-[var(--accent-glow)]/10' : 'bg-white border-gray-200 hover:border-[var(--accent)]/50'}`}
+        <section className="relative z-10 mx-auto flex min-h-[calc(100vh-8rem)] max-w-6xl flex-col justify-center">
+          <div className="mb-8 max-w-3xl animate-smooth-appear">
+            <span className={`mb-4 inline-flex items-center rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-widest ${isDark ? 'border-white/10 bg-white/[0.04] text-gray-300' : 'border-black/10 bg-white/70 text-gray-600'}`}>
+              Marché freelance
+            </span>
+            <h1 className="font-syne text-4xl font-black leading-tight tracking-normal sm:text-5xl lg:text-6xl">
+              Choisissez le terrain de votre prochaine <span className="text-[var(--accent)]">mission.</span>
+            </h1>
+            <p className={`mt-4 max-w-2xl text-base font-medium leading-8 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+              Parcourez les annonces par domaine, trouvez les projets adaptés à vos compétences et postulez avec un pitch clair.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {categories.map((category, index) => {
+              const tone = toneClasses[category.tone]
+              return (
+                <button
+                  key={category.name}
+                  onClick={() => setActiveCategory(category.name)}
+                  className={`group animate-smooth-appear rounded-2xl border p-6 text-left shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${tone.border} ${tone.glow} ${isDark ? 'border-white/10 bg-[#10141E]/80' : 'border-gray-200 bg-white/85 shadow-lg'}`}
+                  style={{ animationDelay: `${index * 0.05}s` }}
+                >
+                  <div className="mb-8 flex items-start justify-between">
+                    <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${tone.icon} transition-transform duration-300 group-hover:scale-105`}>
+                      <CategoryIcon tone={category.tone} />
+                    </div>
+                    <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${tone.pill}`}>
+                      {category.tags[0]}
+                    </span>
+                  </div>
+                  <h2 className="font-syne text-2xl font-black tracking-normal group-hover:text-[var(--accent)] transition-colors">
+                    {category.name}
+                  </h2>
+                  <p className={`mt-2 text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    {category.desc}
+                  </p>
+                </button>
+              )
+            })}
+
+            <button
+              onClick={() => setActiveCategory('Tous')}
+              className={`group animate-smooth-appear rounded-2xl border border-dashed p-6 text-left transition-all duration-300 hover:-translate-y-1 ${isDark ? 'border-white/15 bg-white/[0.03] hover:border-[var(--accent)]/50 hover:bg-[var(--accent)]/5' : 'border-gray-300 bg-white/50 hover:border-[var(--accent)]/50 hover:bg-white'}`}
+              style={{ animationDelay: '0.25s' }}
             >
-              <div className="text-4xl mb-4 transform group-hover:scale-110 transition-transform origin-left">{cat.icon}</div>
-              <h3 className="text-xl font-bold font-syne mb-2 group-hover:text-[var(--accent)] transition-colors">{cat.name}</h3>
-              <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{cat.desc}</p>
+              <div className={`mb-8 flex h-14 w-14 items-center justify-center rounded-2xl ${isDark ? 'bg-white/5 text-gray-300' : 'bg-gray-100 text-gray-700'}`}>
+                <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 12h18M12 3v18M5.5 5.5c4.2 2.7 8.8 2.7 13 0M5.5 18.5c4.2-2.7 8.8-2.7 13 0" />
+                </svg>
+              </div>
+              <h2 className="font-syne text-2xl font-black tracking-normal group-hover:text-[var(--accent)] transition-colors">
+                Tout explorer
+              </h2>
+              <p className={`mt-2 text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                Voir toutes les annonces disponibles sur le campus.
+              </p>
             </button>
-          ))}
-          <button 
-            onClick={() => setActiveCategory('Tous')}
-            className={`group text-left p-8 rounded-[2rem] border border-dashed transition-all duration-300 hover:-translate-y-1 ${isDark ? 'border-gray-700 bg-transparent hover:border-[var(--accent)] hover:bg-[var(--accent)]/5' : 'border-gray-300 bg-transparent hover:border-[var(--accent)] hover:bg-gray-50'}`}
-          >
-            <div className="text-4xl mb-4 opacity-50 group-hover:opacity-100 transition-opacity">🌍</div>
-            <h3 className="text-xl font-bold font-syne mb-2 group-hover:text-[var(--accent)] transition-colors">Tout explorer</h3>
-            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Voir toutes les annonces du campus.</p>
-          </button>
-        </div>
+          </div>
+        </section>
       </div>
     )
   }
 
-  // ==========================================
-  // VIEW 2: THE UPWORK-STYLE FEED
-  // ==========================================
   return (
     <>
-      {/* CRITICAL FIX: 
-        The Toast and Modal are now OUTSIDE the transformed container.
-        This ensures 'position: fixed' correctly covers the entire viewport 
-        and doesn't get clipped by the 'animate-smooth-appear' transform. 
-      */}
-      
-      {/* SUCCESS TOAST NOTIFICATION */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes jobsBoardOpen {
+          0% { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(10px); }
+          100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+        @keyframes jobsFilterOpen {
+          0% { opacity: 0; transform: translateY(-8px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes jobsCardOpen {
+          0% { opacity: 0; transform: translateY(18px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        .jobs-board-open {
+          animation: jobsBoardOpen 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .jobs-filter-open {
+          animation: jobsFilterOpen 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .jobs-card-open {
+          animation: jobsCardOpen 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+      ` }} />
+
       {successMessage && (
-        <div className="fixed top-8 right-8 z-[300] bg-[#14A800] text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-modal-pop border border-[#14A800]/50">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-          <span className="font-bold text-sm">{successMessage}</span>
-          <button onClick={() => setSuccessMessage('')} className="ml-4 opacity-70 hover:opacity-100 transition-opacity">✕</button>
+        <div className="fixed top-8 right-8 z-[300] max-w-md rounded-2xl border border-emerald-500/30 bg-emerald-500 px-5 py-4 text-white shadow-2xl shadow-emerald-950/20 animate-modal-pop">
+          <div className="flex items-center gap-3">
+            <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="text-sm font-bold">{successMessage}</span>
+            <button onClick={() => setSuccessMessage('')} className="ml-auto opacity-70 transition-opacity hover:opacity-100" aria-label="Fermer">
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* APPLICATION MODAL */}
       {applyingJob && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 animate-backdrop-fade" onClick={() => !isSubmittingApp && setApplyingJob(null)}>
-          <div className={`w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl relative animate-modal-pop ${isDark ? 'bg-[#11131A] border border-gray-800' : 'bg-white border border-gray-100'}`} onClick={e => e.stopPropagation()}>
-            <button onClick={() => setApplyingJob(null)} className={`absolute top-4 right-4 p-2 rounded-full transition-transform hover:scale-105 ${isDark ? 'bg-gray-800 text-gray-400 hover:text-white' : 'bg-gray-100 text-gray-500 hover:text-gray-900'}`}>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-backdrop-fade" onClick={() => !isSubmittingApp && setApplyingJob(null)}>
+          <div className={`relative w-full max-w-xl rounded-3xl border p-6 shadow-2xl animate-modal-pop sm:p-8 ${isDark ? 'border-white/10 bg-[#11131A]' : 'border-gray-100 bg-white'}`} onClick={event => event.stopPropagation()}>
+            <button onClick={() => setApplyingJob(null)} className={`absolute right-4 top-4 rounded-full p-2 transition-all hover:scale-105 ${isDark ? 'bg-white/5 text-gray-400 hover:text-white' : 'bg-gray-100 text-gray-500 hover:text-gray-900'}`} aria-label="Fermer">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />
+              </svg>
             </button>
-            
-            <h2 className="text-2xl font-black font-syne mb-2 leading-tight">Postuler à la mission</h2>
-            <p className="text-sm font-bold text-[var(--accent)] mb-6 truncate">"{applyingJob.title}"</p>
 
-            <form onSubmit={handleApply} className="flex flex-col gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider opacity-60 mb-2">Lettre de motivation / Pitch</label>
-                <textarea 
-                  placeholder="Bonjour ! Je suis très intéressé(e) par votre projet parce que..." 
-                  value={coverLetter} 
-                  onChange={(e) => setCoverLetter(e.target.value)} 
-                  required 
-                  rows="6" 
-                  className={`w-full p-4 rounded-2xl border focus:outline-none focus:ring-2 focus:border-[#14A800] text-sm resize-none transition-all ${isDark ? 'bg-[#07090F] border-gray-800 text-white shadow-inner' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-inner'}`}
+            <span className="text-[11px] font-black uppercase tracking-widest text-emerald-500">Candidature</span>
+            <h2 className="mt-2 pr-10 font-syne text-2xl font-black leading-tight">Postuler à la mission</h2>
+            <p className="mt-2 truncate text-sm font-bold text-[var(--accent)]">"{applyingJob.title}"</p>
+
+            <form onSubmit={handleApply} className="mt-6 flex flex-col gap-4">
+              <label>
+                <span className="mb-2 block text-xs font-bold uppercase tracking-wider opacity-60">Lettre de motivation / Pitch</span>
+                <textarea
+                  placeholder="Bonjour ! Je suis intéressé(e) par votre projet parce que..."
+                  value={coverLetter}
+                  onChange={(event) => setCoverLetter(event.target.value)}
+                  required
+                  rows="7"
+                  className={`w-full resize-none rounded-2xl border p-4 text-sm transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${isDark ? 'border-gray-800 bg-[#07090F] text-white placeholder-gray-500' : 'border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400'}`}
                 />
-                <p className={`text-[10px] mt-2 opacity-50 font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Le client verra votre profil FSM (Filière, Niveau, et Badges) ainsi que ce message.</p>
-              </div>
-              
-              <button type="submit" disabled={isSubmittingApp || !coverLetter.trim()} className="w-full mt-2 bg-[#14A800] disabled:opacity-50 text-white py-4 rounded-xl font-black transition-all hover:brightness-110 active:scale-95 shadow-lg shadow-[#14A800]/20 flex items-center justify-center">
-                {isSubmittingApp ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : 'Envoyer ma candidature'}
+              </label>
+              <p className={`text-xs font-medium leading-6 ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>
+                Le client verra votre profil FSM avec ce message. Gardez-le court, précis et orienté résultat.
+              </p>
+              <button type="submit" disabled={isSubmittingApp || !coverLetter.trim()} className="mt-2 flex w-full items-center justify-center rounded-xl bg-emerald-500 py-4 font-black text-white shadow-lg shadow-emerald-950/20 transition-all hover:brightness-110 active:scale-95 disabled:opacity-50">
+                {isSubmittingApp ? <div className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" /> : 'Envoyer ma candidature'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* FEED CONTAINER (With transform animations) */}
-      <div className="h-full w-full flex flex-col p-6 lg:p-10 max-w-7xl mx-auto animate-smooth-appear overflow-y-auto custom-scrollbar relative">
-        <header className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b pb-8 border-dashed border-gray-800/20">
-          <div>
-            <button onClick={() => setActiveCategory(null)} className="text-xs font-bold opacity-50 hover:opacity-100 hover:text-[var(--accent)] mb-4 flex items-center gap-2 transition-all">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-              Changer de catégorie
-            </button>
-            <h1 className="text-3xl font-black font-syne">
-              Missions en <span className="text-[var(--accent)]">{activeCategory}</span>
-            </h1>
-            <p className={`text-sm mt-2 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-              Explorez les meilleures annonces postées par les étudiants.
-            </p>
-          </div>
+      <div className="relative h-full w-full overflow-y-auto custom-scrollbar">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute inset-0 uni-grid opacity-30" />
+          <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-[var(--accent)]/10 to-transparent" />
+        </div>
 
-          <div className="relative w-full md:w-72">
-            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-            <input 
-              type="text" placeholder="Rechercher un mot-clé..." value={search} onChange={(e) => setSearch(e.target.value)}
-              className={`w-full pl-10 pr-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:border-[var(--accent)] text-sm transition-all ${isDark ? 'bg-[#11131A] border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'}`}
-            />
-          </div>
-        </header>
+        <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+          <header className={`jobs-board-open rounded-3xl border p-6 shadow-black/5 sm:p-8 ${isDark ? 'border-white/10 bg-[#10141E]/75' : 'border-gray-200 bg-white/85 shadow-lg'}`}>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <button onClick={() => setActiveCategory(null)} className="flex items-center gap-2 text-xs font-black uppercase tracking-widest opacity-60 transition-all hover:text-[var(--accent)] hover:opacity-100">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19 3 12m0 0 7-7m-7 7h18" />
+                </svg>
+                Changer de catégorie
+              </button>
 
-        {/* JOB GRID */}
-        {loading ? (
-          <div className="flex justify-center py-20"><div className="w-8 h-8 border-4 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div></div>
-        ) : filteredJobs.length === 0 ? (
-          <div className="text-center py-20 opacity-40 font-medium">Aucune mission trouvée pour cette recherche.</div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-20">
-            {filteredJobs.map(job => (
-              <article key={job.id} className={`flex flex-col p-6 lg:p-8 rounded-[1.5rem] border transition-all hover:shadow-lg group ${isDark ? 'bg-[#11131A] border-gray-800/60 hover:border-gray-700' : 'bg-white border-gray-200 shadow-sm hover:border-[var(--accent)]/30'}`}>
-                
-                <div className="mb-4">
-                  <h2 className="text-xl font-bold font-syne mb-3 group-hover:text-[var(--accent)] transition-colors leading-tight line-clamp-2">
-                    {job.title}
-                  </h2>
-                  <div className="flex items-center gap-3 text-xs font-medium">
-                    <span className="bg-blue-500 text-white px-2.5 py-0.5 rounded-full font-bold">New</span>
-                    <span className={`opacity-60 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Prix Fixe • Par {job.profiles?.full_name}</span>
-                  </div>
-                </div>
+              <div className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-widest ${syncing ? 'text-[var(--accent)]' : isDark ? 'text-gray-400' : 'text-gray-500'} ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-200 bg-gray-50'}`}>
+                <span className={`h-2 w-2 rounded-full ${syncing ? 'animate-pulse bg-[var(--accent)]' : 'bg-emerald-400'}`} />
+                {syncing ? 'Synchronisation...' : lastSyncedAt ? `Synchro ${timeAgo(lastSyncedAt)}` : 'Prêt'}
+              </div>
+            </div>
 
-                <div className="flex items-center gap-8 mb-5">
-                  <div>
-                    <div className="flex items-center gap-1.5 opacity-60 mb-1">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                      <span className="text-xs font-bold uppercase">Budget</span>
-                    </div>
-                    <span className="text-lg font-black text-[var(--accent)]">{job.budget} DT</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 opacity-60 mb-1">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-                      <span className="text-xs font-bold uppercase">Niveau</span>
-                    </div>
-                    <span className="text-sm font-bold">{job.experience}</span>
-                  </div>
-                </div>
-
-                <p className={`text-sm leading-relaxed mb-6 line-clamp-3 flex-grow ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-                  {job.description}
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h1 className="font-syne text-3xl font-black tracking-normal sm:text-4xl">
+                  Missions en <span className="text-[var(--accent)]">{activeCategory}</span>
+                </h1>
+                <p className={`mt-3 max-w-2xl text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Filtrez les missions en direct, comparez les budgets et voyez tout de suite où vous avez déjà postulé.
                 </p>
+              </div>
 
-                <div className="flex flex-wrap gap-2 mb-6">
-                  {job.tags.map(tag => (
-                    <span key={tag} className={`px-3 py-1 rounded-full text-xs font-medium ${isDark ? 'bg-gray-800 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
-                      {tag}
-                    </span>
+              <div className="grid grid-cols-3 gap-2 sm:min-w-[360px]">
+                <div className={`rounded-2xl border px-4 py-3 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-100 bg-gray-50'}`}>
+                  <p className="text-[10px] font-black uppercase tracking-widest opacity-50">Résultats</p>
+                  <p className="mt-1 text-xl font-black">{filteredJobs.length}</p>
+                </div>
+                <div className={`rounded-2xl border px-4 py-3 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-100 bg-gray-50'}`}>
+                  <p className="text-[10px] font-black uppercase tracking-widest opacity-50">Moyenne</p>
+                  <p className="mt-1 text-xl font-black">{formatBudget(averageBudget)}</p>
+                </div>
+                <div className={`rounded-2xl border px-4 py-3 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-100 bg-gray-50'}`}>
+                  <p className="text-[10px] font-black uppercase tracking-widest opacity-50">Postulé</p>
+                  <p className="mt-1 text-xl font-black">{Object.keys(applicationStatusByJob).length}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col gap-3">
+              <div className="relative">
+                <svg className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Rechercher par titre, compétence, description ou client..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className={`w-full rounded-2xl border py-3.5 pl-11 pr-4 text-sm font-medium transition-all focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] ${isDark ? 'border-white/10 bg-[#07090F] text-white placeholder-gray-500' : 'border-gray-200 bg-white text-gray-900 placeholder-gray-400'}`}
+                />
+              </div>
+
+              <div className={`jobs-filter-open flex flex-col gap-3 rounded-2xl border p-3 md:flex-row md:items-center md:justify-between ${isDark ? 'border-white/10 bg-white/[0.025]' : 'border-gray-100 bg-gray-50/70'}`} style={{ animationDelay: '0.16s' }}>
+                <div className="flex flex-wrap gap-2">
+                  {['Tous', ...categories.map(category => category.name)].map(category => (
+                    <button
+                      key={category}
+                      onClick={() => setActiveCategory(category)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-black transition-all active:scale-95 ${activeCategory === category ? 'bg-[var(--accent)] text-white shadow-lg shadow-[var(--accent-glow)]' : isDark ? 'bg-white/5 text-gray-300 hover:bg-white/10' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                    >
+                      {category}
+                    </button>
                   ))}
                 </div>
 
-                <div className="mt-auto pt-4 border-t border-gray-800/10">
-                  <button 
-                    onClick={() => setApplyingJob(job)} 
-                    className={`w-fit px-6 py-2.5 rounded-full text-sm font-bold transition-all active:scale-95 ${isDark ? 'bg-[#14A800] text-white hover:bg-[#14A800]/90' : 'bg-[#14A800] text-white hover:bg-[#14A800]/90 shadow-md'}`}
-                  >
-                    Postuler
+                <div className="flex flex-wrap gap-2">
+                  <input value={minBudget} onChange={(event) => setMinBudget(event.target.value)} type="number" min="0" placeholder="Min DT" className={`w-24 rounded-xl border px-3 py-2 text-xs font-bold outline-none ${isDark ? 'border-white/10 bg-[#07090F] text-white placeholder-gray-500' : 'border-gray-200 bg-white text-gray-700 placeholder-gray-400'}`} />
+                  <input value={maxBudget} onChange={(event) => setMaxBudget(event.target.value)} type="number" min="0" placeholder="Max DT" className={`w-24 rounded-xl border px-3 py-2 text-xs font-bold outline-none ${isDark ? 'border-white/10 bg-[#07090F] text-white placeholder-gray-500' : 'border-gray-200 bg-white text-gray-700 placeholder-gray-400'}`} />
+                  <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className={`rounded-xl border px-3 py-2 text-xs font-bold outline-none ${isDark ? 'border-white/10 bg-[#07090F] text-white' : 'border-gray-200 bg-white text-gray-700'}`}>
+                    <option value="recent">Plus récentes</option>
+                    <option value="budget-high">Budget élevé</option>
+                    <option value="budget-low">Budget bas</option>
+                  </select>
+                  <button onClick={() => fetchJobs({ silent: true })} className={`rounded-xl border px-3 py-2 text-xs font-black transition-all active:scale-95 ${isDark ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-gray-50'}`}>
+                    Actualiser
                   </button>
+                  {hasActiveFilters && (
+                    <button onClick={resetFilters} className="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-black text-red-400 transition-all hover:bg-red-500 hover:text-white active:scale-95">
+                      Effacer
+                    </button>
+                  )}
                 </div>
+              </div>
+            </div>
+          </header>
 
-              </article>
-            ))}
-          </div>
-        )}
+          {loading && jobs.length === 0 ? (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {[0, 1, 2, 3].map(item => <JobSkeleton key={item} isDark={isDark} />)}
+            </div>
+          ) : filteredJobs.length === 0 ? (
+            <div className={`rounded-3xl border py-20 text-center ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-200 bg-white'}`}>
+              <p className="font-syne text-2xl font-black">Aucune mission trouvée</p>
+              <p className={`mt-2 text-sm font-medium ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>
+                Ajustez vos filtres ou changez de catégorie.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 pb-20 xl:grid-cols-2">
+              {filteredJobs.map((job, index) => {
+                const tone = toneClasses[categoryMeta[job.category]?.tone || 'slate']
+                const applicationStatus = applicationStatusByJob[job.id]
+                const hasApplied = Boolean(applicationStatus)
+                return (
+                  <article key={job.id} className={`jobs-card-open group flex min-h-[360px] flex-col rounded-3xl border p-6 shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${isDark ? 'border-white/10 bg-[#10141E]/80 hover:border-white/20' : 'border-gray-200 bg-white shadow-lg hover:border-[var(--accent)]/30'}`} style={{ animationDelay: `${0.08 + Math.min(index, 6) * 0.055}s` }}>
+                    <div className="mb-5 flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${tone.pill}`}>
+                            {job.category || 'Mission'}
+                          </span>
+                          {hasApplied && (
+                            <span className="inline-flex rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                              {applicationStatus === 'accepted' ? 'Acceptée' : applicationStatus === 'rejected' ? 'Refusée' : 'Candidature envoyée'}
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="line-clamp-2 font-syne text-2xl font-black leading-tight tracking-normal transition-colors group-hover:text-[var(--accent)]">
+                          {job.title}
+                        </h2>
+                      </div>
+                      <div className={`shrink-0 rounded-2xl border px-3 py-2 text-right ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-gray-100 bg-gray-50'}`}>
+                        <p className="text-[10px] font-black uppercase tracking-widest opacity-50">Budget</p>
+                        <p className="text-lg font-black text-[var(--accent)]">{formatBudget(job.budget)}</p>
+                      </div>
+                    </div>
+
+                    <div className={`mb-5 grid grid-cols-3 gap-2 text-xs font-bold ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                      <div className={`rounded-2xl border px-3 py-2 ${isDark ? 'border-white/10 bg-white/[0.025]' : 'border-gray-100 bg-gray-50'}`}>
+                        <p className="text-[9px] uppercase tracking-widest opacity-50">Publié</p>
+                        <p className="mt-1">{timeAgo(job.created_at)}</p>
+                      </div>
+                      <div className={`rounded-2xl border px-3 py-2 ${isDark ? 'border-white/10 bg-white/[0.025]' : 'border-gray-100 bg-gray-50'}`}>
+                        <p className="text-[9px] uppercase tracking-widest opacity-50">Type</p>
+                        <p className="mt-1">Prix fixe</p>
+                      </div>
+                      <div className={`rounded-2xl border px-3 py-2 ${isDark ? 'border-white/10 bg-white/[0.025]' : 'border-gray-100 bg-gray-50'}`}>
+                        <p className="text-[9px] uppercase tracking-widest opacity-50">Client</p>
+                        <p className="mt-1 truncate">{job.profiles?.full_name?.split(' ')[0] || 'FSM'}</p>
+                      </div>
+                    </div>
+
+                    <p className={`line-clamp-4 flex-1 text-sm font-medium leading-7 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {job.description}
+                    </p>
+
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      {job.tags.map(tag => (
+                        <span key={tag} className={`rounded-full px-3 py-1 text-xs font-bold ${isDark ? 'bg-white/5 text-gray-300' : 'bg-gray-100 text-gray-600'}`}>
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className={`mt-6 flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-center sm:justify-between ${isDark ? 'border-white/10' : 'border-gray-100'}`}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-dim)] text-sm font-black text-[var(--accent)]">
+                          {job.profiles?.avatar_url ? <img src={job.profiles.avatar_url} alt="" className="h-full w-full object-cover" /> : job.profiles?.full_name?.charAt(0) || 'U'}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-black">{job.profiles?.full_name || 'Client FSM'}</p>
+                          <p className={`text-xs font-medium ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>Client campus</p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => !hasApplied && setApplyingJob(job)}
+                        disabled={hasApplied}
+                        className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-black shadow-lg transition-all active:scale-95 disabled:cursor-not-allowed ${hasApplied ? 'bg-white/10 text-gray-400 shadow-none' : 'bg-emerald-500 text-white shadow-emerald-950/20 hover:brightness-110'}`}
+                      >
+                        {hasApplied ? 'Déjà postulé' : 'Postuler'}
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </>
   )
