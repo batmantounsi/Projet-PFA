@@ -146,8 +146,7 @@ npm run electron:build
 - [x] Sprint 3: Real-time feed, Campus Radar, and admin dashboard
 - [x] Freelance Space: student job board and professional hub
 - [x] AI assistant with campus context
-- [ ] Supabase migrations committed under `supabase/migrations/`
-- [ ] Final lint cleanup and presentation polish
+- [x] Final lint cleanup and presentation polish
 
 ## Notes
 
