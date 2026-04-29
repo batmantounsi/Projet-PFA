@@ -314,14 +314,14 @@ const RealFeedContent = () => (
       <div className="flex items-start gap-4">
         <img src="/malek.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover border border-gray-700 bg-gray-800" alt="Malek" />
         <div>
-          <div className="font-bold text-sm sm:text-[15px] text-white flex items-center gap-1">Malek B. <VerifiedBadge /></div>
-          <p className="text-[10px] sm:text-xs mt-0.5 text-gray-400">Ingénierie Logicielle (FSM)</p>
+          <div className="font-bold text-sm sm:text-[15px] text-white flex items-center gap-1">Malek Ghozzi <VerifiedBadge /></div>
+          <p className="text-[10px] sm:text-xs mt-0.5 text-gray-400">License Informatique (FSM)</p>
           <div className="text-[9px] sm:text-[10px] flex items-center gap-1 mt-1 font-medium text-gray-500">À l'instant • <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg></div>
         </div>
       </div>
       <div className="mt-4">
-        <h3 className="text-base sm:text-lg font-bold font-syne mb-2 text-white leading-tight">V1.1.0 Déployée ! 🔥</h3>
-        <p className="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">L'Auto-Updater Delta fonctionne à merveille. Le client Desktop télécharge désormais uniquement les octets modifiés en tâche de fond. Le campus n'a jamais été aussi rapide.</p>
+        <h3 className="text-base sm:text-lg font-bold font-syne mb-2 text-white leading-tight">Welcome to</h3>
+        <p className="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">Uniplatform</p>
       </div>
       <div className="pt-2 border-t border-gray-800/60 flex justify-between items-center">
          <div className="flex-1 flex justify-center items-center gap-2 py-2 text-emerald-500 bg-emerald-500/10 rounded-xl text-xs font-bold"><svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7"></path></svg> 124</div>
@@ -431,7 +431,7 @@ export default function Home() {
 
             <motion.div style={{ opacity: textOpacity, y: textY }} className="absolute z-20 flex flex-col items-center text-center px-4 pointer-events-none mt-[-19vh] sm:mt-[-24vh]">
               <div className="px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] text-[9px] sm:text-xs font-bold tracking-[0.2em] uppercase mb-6 sm:mb-8 backdrop-blur-md flex items-center gap-2 shadow-[0_0_20px_var(--accent-glow)]">
-                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] animate-pulse"></span> Projet de Fin d'Études • FSM 2026
+                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[var(--accent)] animate-pulse"></span> Projet de Fin d'Année • FSM 2026
               </div>
               <h1 className="max-w-6xl text-4xl sm:text-6xl lg:text-[4.9rem] xl:text-[5.8rem] font-black font-syne tracking-tighter mb-4 sm:mb-6 drop-shadow-2xl leading-[1.05]">
                 Le Campus Digital,<br />
@@ -748,7 +748,7 @@ export default function Home() {
                   </p>
                   
                   <div className="flex flex-wrap justify-center gap-2 sm:gap-4 mt-6 sm:mt-8 pt-6 sm:pt-8 border-t border-white/10 text-[9px] sm:text-[11px] font-bold tracking-widest uppercase opacity-50">
-                     <span>Projet de Fin d'Études (PFA)</span> • 
+                     <span>Projet de Fin d'Année (PFA)</span> • 
                      <span>Faculté des Sciences de Monastir</span> • 
                      <span>2025/2026</span>
                   </div>

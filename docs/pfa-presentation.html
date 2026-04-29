@@ -300,6 +300,78 @@
       background: rgba(255, 255, 255, 0.62);
     }
 
+    .architecture-map {
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr 0.92fr;
+      gap: 18px;
+      margin-top: 34px;
+      align-items: stretch;
+    }
+
+    .arch-column {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .arch-node {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      background: rgba(255, 255, 255, 0.64);
+    }
+
+    .arch-node strong,
+    .schema-node strong {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 18px;
+      font-weight: 950;
+    }
+
+    .arch-node span,
+    .schema-node span {
+      display: block;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      font-weight: 650;
+    }
+
+    .canvas.dark .arch-node,
+    .canvas.dark .schema-node {
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    .canvas.dark .arch-node span,
+    .canvas.dark .schema-node span { color: #bac3d3; }
+
+    .schema-map {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 34px;
+    }
+
+    .schema-node {
+      min-height: 126px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.66);
+      padding: 18px;
+    }
+
+    .schema-node.center {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      display: grid;
+      align-content: center;
+      border-color: rgba(47, 101, 255, 0.42);
+      background: rgba(47, 101, 255, 0.1);
+    }
+
     .num {
       display: inline-grid;
       place-items: center;
@@ -542,7 +614,7 @@
 </head>
 <body>
   <main class="deck" aria-live="polite">
-    <section class="slide active" data-notes="Bonjour, nous sommes Mohamed Aziz Battikh et Malek Ghozzi. Nous allons vous présenter UniPlatform, une application pensée pour regrouper plusieurs besoins concrets de la vie étudiante à la FSM.">
+    <section class="slide active" data-notes="Bonjour, nous sommes Mohamed Aziz Battikh et Malek Ghozzi. Notre projet s'appelle UniPlatform. C'est une plateforme pensée pour la vie étudiante à la FSM.">
       <div class="canvas dark">
         <button class="fullscreen-action" type="button" id="fullscreenBtn">Plein écran</button>
         <div class="brand-lockup">
@@ -567,11 +639,11 @@
             </div>
           </div>
         </div>
-        <div class="footer"><span>UniPlatform</span><span>01 / 14</span></div>
+        <div class="footer"><span>UniPlatform</span><span>01 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="L'idée de départ est simple: beaucoup d'informations existent déjà entre étudiants, mais elles sont souvent dispersées et difficiles à retrouver.">
+    <section class="slide" data-notes="Le problème de départ est la dispersion de l'information. Les étudiants utilisent plusieurs groupes et discussions. Nous avons voulu centraliser ces échanges dans un seul espace.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Contexte</div>
         <div class="grid two">
@@ -585,11 +657,11 @@
             <div class="metric"><strong>FSM</strong><span>Plateforme centrée campus</span></div>
           </div>
         </div>
-        <div class="footer"><span>Contexte du projet</span><span>02 / 14</span></div>
+        <div class="footer"><span>Contexte du projet</span><span>02 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="La problématique porte donc sur la centralisation, mais aussi sur la sécurité et la simplicité d'utilisation.">
+    <section class="slide" data-notes="Notre question principale était simple: comment regrouper plusieurs services étudiants sans compliquer l'expérience ? Il fallait aussi garder une application sécurisée et facile à utiliser.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Problématique</div>
         <h2>Comment regrouper les services utiles aux étudiants dans une seule application simple et sécurisée ?</h2>
@@ -598,11 +670,11 @@
           <div class="card"><h3>Signalements peu suivis</h3><p>Les incidents du campus sont parfois connus, mais il manque un système clair pour les vérifier et les suivre.</p></div>
           <div class="card"><h3>Compétences peu visibles</h3><p>Les étudiants ont des compétences utiles, mais il n'existe pas toujours un espace pour les valoriser.</p></div>
         </div>
-        <div class="footer"><span>Question centrale</span><span>03 / 14</span></div>
+        <div class="footer"><span>Question centrale</span><span>03 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Notre solution est une application web et desktop qui regroupe ces besoins dans un même environnement.">
+    <section class="slide" data-notes="Notre solution est UniPlatform. Ce n'est pas seulement un réseau social. C'est un espace pour communiquer, signaler des problèmes, postuler à des missions et administrer la plateforme.">
       <div class="canvas dark">
         <div class="kicker"><span class="dot"></span> Notre solution</div>
         <div class="grid two">
@@ -619,11 +691,11 @@
             </div>
           </div>
         </div>
-        <div class="footer"><span>Solution proposée</span><span>04 / 14</span></div>
+        <div class="footer"><span>Solution proposée</span><span>04 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Cette slide résume les modules que nous avons développés. Je vais ensuite détailler les plus importants.">
+    <section class="slide" data-notes="La plateforme contient quatre grands modules. Le feed pour les échanges. Le Radar pour les signalements. Le Freelance pour les missions. Et l'assistant IA pour l'aide intégrée.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Fonctionnalités principales</div>
         <div class="grid four" style="margin-top: 12px;">
@@ -640,11 +712,11 @@
           <span class="chip">Administration</span>
           <span class="chip">Version desktop</span>
         </div>
-        <div class="footer"><span>Modules métier</span><span>05 / 14</span></div>
+        <div class="footer"><span>Modules métier</span><span>05 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Le Campus Radar sert à transformer un problème observé en signalement visible et vérifiable.">
+    <section class="slide" data-notes="Le Campus Radar transforme un problème en signalement visible. Les étudiants peuvent voter pour confirmer ou non. L'administration obtient ainsi une vue plus claire des incidents.">
       <div class="canvas dark">
         <div class="kicker"><span class="dot"></span> Focus: Campus Radar</div>
         <div class="grid two">
@@ -665,11 +737,11 @@
             </div>
           </div>
         </div>
-        <div class="footer"><span>Signalement communautaire</span><span>06 / 14</span></div>
+        <div class="footer"><span>Signalement communautaire</span><span>06 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="L'espace freelance ajoute une partie professionnelle: les étudiants peuvent trouver des missions et montrer leurs compétences.">
+    <section class="slide" data-notes="L'espace Freelance donne une dimension professionnelle au projet. Les clients publient des missions. Les étudiants consultent les offres et peuvent postuler directement.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Focus: Freelance Space</div>
         <h2>Un espace pour mettre en relation missions et compétences étudiantes.</h2>
@@ -679,11 +751,11 @@
           <div class="step"><span class="num">3</span><h3>Postuler</h3><p>Un étudiant peut envoyer une candidature avec un message court.</p></div>
           <div class="step"><span class="num">4</span><h3>Suivre</h3><p>Les candidatures et missions restent visibles dans l'application.</p></div>
         </div>
-        <div class="footer"><span>Économie étudiante</span><span>07 / 14</span></div>
+        <div class="footer"><span>Économie étudiante</span><span>07 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Nous avons aussi travaillé l'expérience utilisateur pour que l'application soit utilisable au quotidien.">
+    <section class="slide" data-notes="Nous avons travaillé l'expérience utilisateur pour garder l'application agréable. Il y a les profils, les badges, l'XP, le thème clair/sombre et une navigation simple entre les espaces.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Expérience utilisateur</div>
         <div class="grid two">
@@ -698,11 +770,11 @@
             <li>Modération: suspension, raison et durée de bannissement.</li>
           </ul>
         </div>
-        <div class="footer"><span>UX et confiance</span><span>08 / 14</span></div>
+        <div class="footer"><span>UX et confiance</span><span>08 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Sur le plan technique, le projet est construit avec React et Vite côté interface, Supabase côté backend, et Electron pour la version desktop.">
+    <section class="slide" data-notes="Techniquement, l'interface est faite avec React et Vite. Supabase gère la base, l'authentification, le stockage et le temps réel. Electron permet la version desktop.">
       <div class="canvas dark">
         <div class="kicker"><span class="dot"></span> Architecture technique</div>
         <h2>Une architecture web moderne avec synchronisation en temps réel.</h2>
@@ -712,17 +784,55 @@
           <div class="card"><h3>Electron</h3><p>Version desktop avec fenêtre personnalisée et système de mise à jour.</p></div>
           <div class="card"><h3>IA</h3><p>Assistant appelé depuis une Edge Function pour éviter d'exposer les clés côté client.</p></div>
         </div>
-        <div class="footer"><span>Stack technique</span><span>09 / 14</span></div>
+        <div class="footer"><span>Stack technique</span><span>09 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Le modèle de données est organisé autour du profil utilisateur, qui relie les publications, les votes, les messages et les candidatures.">
+    <section class="slide" data-notes="La conception est organisée en couches. L'utilisateur passe par l'interface React. L'interface communique avec Supabase. Electron réutilise la même application pour la version desktop.">
       <div class="canvas">
-        <div class="kicker"><span class="dot"></span> Modèle de données</div>
+        <div class="kicker"><span class="dot"></span> Conception générale</div>
+        <h2>Le projet est organisé en couches simples à maintenir.</h2>
+        <div class="architecture-map">
+          <div class="arch-column">
+            <div class="arch-node"><strong>Utilisateur</strong><span>Étudiant, client freelance ou administrateur.</span></div>
+            <div class="arch-node"><strong>Interface</strong><span>Pages React, composants réutilisables et navigation.</span></div>
+          </div>
+          <div class="arch-column">
+            <div class="arch-node"><strong>Logique applicative</strong><span>Gestion des profils, posts, signalements, missions, messages et votes.</span></div>
+            <div class="arch-node"><strong>Realtime</strong><span>Actualisation des flux, messages, votes et notifications sans recharger la page.</span></div>
+          </div>
+          <div class="arch-column">
+            <div class="arch-node"><strong>Supabase</strong><span>Auth, PostgreSQL, Storage, RLS et Edge Functions.</span></div>
+            <div class="arch-node"><strong>Electron</strong><span>Distribution desktop avec fenêtre personnalisée et mises à jour.</span></div>
+          </div>
+        </div>
+        <div class="footer"><span>Conception</span><span>10 / 16</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Ici, on montre seulement le schéma simplifié. Le profil utilisateur est au centre. Il est lié aux publications, signalements, missions, messages et notifications. Le détail complet est dans le rapport.">
+      <div class="canvas dark">
+        <div class="kicker"><span class="dot"></span> Schéma simplifié</div>
+        <h2>La base de données est construite autour du profil utilisateur.</h2>
+        <div class="schema-map">
+          <div class="schema-node"><strong>posts</strong><span>Publications, ressources, reposts et fichiers joints.</span></div>
+          <div class="schema-node center"><strong>profiles</strong><span>Nom, username, filière, niveau, avatar, rôle, badges, XP et statut.</span></div>
+          <div class="schema-node"><strong>reports</strong><span>Signalements campus et votes de confirmation.</span></div>
+          <div class="schema-node"><strong>comments / votes</strong><span>Interactions sociales sur le feed.</span></div>
+          <div class="schema-node"><strong>jobs</strong><span>Missions freelance et candidatures.</span></div>
+          <div class="schema-node"><strong>messages</strong><span>Discussions directes et notifications.</span></div>
+        </div>
+        <div class="footer"><span>Modèle de données</span><span>11 / 16</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Les tables sont regroupées par domaine. Identité, communauté, freelance et messagerie. Cela montre que la base suit directement les fonctionnalités de l'application.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Tables principales</div>
         <div class="grid two">
           <div>
-            <h2>Le profil étudiant est au centre du modèle de données.</h2>
-            <p style="margin-top: 24px;">Chaque utilisateur possède un profil. Ce profil est relié aux publications, commentaires, votes, signalements, messages, candidatures et notifications.</p>
+            <h2>Les tables sont regroupées par domaine fonctionnel.</h2>
+            <p style="margin-top: 24px;">Nous avons séparé les données selon les usages: identité, feed, signalements, freelance, messagerie et administration.</p>
           </div>
           <div class="grid">
             <div class="card"><h3>Identité</h3><p>profiles, verification_requests, notifications, friendships</p></div>
@@ -730,11 +840,11 @@
             <div class="card"><h3>Freelance & messages</h3><p>jobs, job_applications, direct_chats, direct_messages</p></div>
           </div>
         </div>
-        <div class="footer"><span>Base Supabase</span><span>10 / 14</span></div>
+        <div class="footer"><span>Base Supabase</span><span>12 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="La sécurité repose sur l'authentification, les rôles, les règles d'accès Supabase et la séparation entre actions utilisateur et actions administrateur.">
+    <section class="slide" data-notes="La sécurité repose sur la séparation des rôles. L'utilisateur gère ses propres données. Les actions sensibles sont réservées aux administrateurs. Les règles RLS renforcent cela côté base.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Sécurité et gouvernance</div>
         <h2>La plateforme distingue les droits utilisateur et administrateur.</h2>
@@ -743,11 +853,11 @@
           <div class="card"><h3>RLS</h3><p>Les règles Supabase limitent l'accès selon l'utilisateur connecté.</p></div>
           <div class="card"><h3>Modération</h3><p>Les administrateurs peuvent gérer les suspensions, les vérifications et les signalements.</p></div>
         </div>
-        <div class="footer"><span>Qualité et contrôle</span><span>11 / 14</span></div>
+        <div class="footer"><span>Qualité et contrôle</span><span>13 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Pendant la démonstration, je vais suivre ce parcours pour montrer les fonctionnalités sans trop m'éparpiller.">
+    <section class="slide" data-notes="Pour la démonstration, je vais suivre un parcours court. Connexion, feed, Radar, freelance, assistant IA, puis administration. Cela permet de montrer l'essentiel rapidement.">
       <div class="canvas dark">
         <div class="kicker"><span class="dot"></span> Scénario de démonstration</div>
         <h2>Pour la démonstration, nous suivons un parcours simple.</h2>
@@ -761,11 +871,11 @@
           <span class="chip">5. Assistant IA</span>
           <span class="chip">6. Command Center admin</span>
         </div>
-        <div class="footer"><span>Démo soutenance</span><span>12 / 14</span></div>
+        <div class="footer"><span>Démo soutenance</span><span>14 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Cette partie montre que le projet est fonctionnel, mais qu'il peut encore évoluer avec une meilleure industrialisation.">
+    <section class="slide" data-notes="Le projet est fonctionnel, mais il peut évoluer. Les prochaines étapes seraient les migrations SQL, plus de tests, une meilleure validation RLS et une version mobile ou PWA.">
       <div class="canvas">
         <div class="kicker"><span class="dot"></span> Limites et perspectives</div>
         <div class="grid two">
@@ -780,11 +890,11 @@
             <li>Prévoir une version mobile ou PWA pour faciliter l'accès.</li>
           </ul>
         </div>
-        <div class="footer"><span>Amélioration continue</span><span>13 / 14</span></div>
+        <div class="footer"><span>Amélioration continue</span><span>15 / 16</span></div>
       </div>
     </section>
 
-    <section class="slide" data-notes="Pour conclure, nous pouvons dire que le projet répond à un besoin concret: centraliser les échanges, suivre les problèmes et valoriser les compétences étudiantes.">
+    <section class="slide" data-notes="Pour conclure, UniPlatform répond à un besoin concret: centraliser les échanges, suivre les problèmes et valoriser les compétences étudiantes. Le projet nous a permis de travailler sur une architecture complète. Merci pour votre attention.">
       <div class="canvas dark closing">
         <div class="kicker"><span class="dot"></span> Conclusion</div>
         <h2>UniPlatform centralise des services utiles pour la vie étudiante.</h2>
@@ -805,7 +915,7 @@
             </div>
           </div>
         </div>
-        <div class="footer"><span>Questions</span><span>14 / 14</span></div>
+        <div class="footer"><span>Questions</span><span>16 / 16</span></div>
       </div>
     </section>
   </main>
@@ -813,7 +923,7 @@
   <aside class="notes" id="notes"></aside>
   <nav class="controls" aria-label="Contrôles de présentation">
     <button type="button" id="prev" aria-label="Slide précédente">‹</button>
-    <span class="counter" id="counter">1 / 14</span>
+    <span class="counter" id="counter">1 / 16</span>
     <button type="button" id="next" aria-label="Slide suivante">›</button>
   </nav>
 
