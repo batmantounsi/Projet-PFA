@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UniPlatform | Présentation PFA</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --ink: #101522;
+      --muted: #5f6b7a;
+      --line: rgba(16, 21, 34, 0.12);
+      --blue: #2f65ff;
+      --green: #12a879;
+      --red: #ef4444;
+      --violet: #7c3aed;
+      --amber: #d97706;
+      --panel: rgba(255, 255, 255, 0.86);
+      --shadow: 0 24px 70px rgba(19, 32, 56, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 12% 12%, rgba(47, 101, 255, 0.12), transparent 30%),
+        radial-gradient(circle at 92% 18%, rgba(18, 168, 121, 0.12), transparent 26%),
+        linear-gradient(135deg, #fbfcff, var(--bg));
+      overflow: hidden;
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      opacity: 0;
+      transform: translateX(3.5vw) scale(0.985);
+      pointer-events: none;
+      transition: opacity 360ms ease, transform 360ms ease;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .canvas {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      max-height: none;
+      overflow: hidden;
+      border: 0;
+      border-radius: 0;
+      background: var(--panel);
+      box-shadow: none;
+      padding: clamp(42px, 5vw, 76px);
+    }
+
+    .canvas.dark {
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.12);
+      background:
+        linear-gradient(135deg, rgba(13, 18, 30, 0.96), rgba(5, 8, 14, 0.98)),
+        #080b12;
+    }
+
+    .canvas.dark .muted,
+    .canvas.dark .small,
+    .canvas.dark li,
+    .canvas.dark p { color: #bac3d3; }
+
+    .canvas.dark .card,
+    .canvas.dark .metric,
+    .canvas.dark .chip {
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      margin-bottom: 18px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.52);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 22px currentColor;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      max-width: 930px;
+      font-size: clamp(58px, 7.2vw, 104px);
+      line-height: 0.94;
+      letter-spacing: 0;
+      font-weight: 950;
+    }
+
+    h2 {
+      max-width: 920px;
+      font-size: clamp(42px, 5vw, 72px);
+      line-height: 0.98;
+      letter-spacing: 0;
+      font-weight: 950;
+    }
+
+    h3 {
+      font-size: clamp(22px, 2vw, 30px);
+      line-height: 1.08;
+      font-weight: 900;
+    }
+
+    p {
+      max-width: 720px;
+      color: var(--muted);
+      font-size: clamp(17px, 1.55vw, 23px);
+      line-height: 1.55;
+      font-weight: 560;
+    }
+
+    ul {
+      display: grid;
+      gap: 16px;
+      margin: 0;
+      padding-left: 1.1em;
+      color: var(--muted);
+      font-size: clamp(17px, 1.45vw, 22px);
+      line-height: 1.42;
+      font-weight: 620;
+    }
+
+    li::marker { color: var(--blue); }
+
+    .grid { display: grid; gap: 22px; }
+    .two { grid-template-columns: 1.05fr 0.95fr; align-items: center; }
+    .three { grid-template-columns: repeat(3, 1fr); }
+    .four { grid-template-columns: repeat(4, 1fr); }
+
+    .card,
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.66);
+      padding: 22px;
+    }
+
+    .card p {
+      margin-top: 10px;
+      font-size: clamp(14px, 1.15vw, 17px);
+      line-height: 1.5;
+    }
+
+    .metric strong {
+      display: block;
+      color: var(--blue);
+      font-size: clamp(34px, 3vw, 46px);
+      line-height: 1;
+      font-weight: 950;
+    }
+
+    .metric span,
+    .small {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.66);
+      padding: 10px 13px;
+      font-size: 13px;
+      font-weight: 850;
+      color: inherit;
+    }
+
+    .accent-blue { color: var(--blue); }
+    .accent-green { color: var(--green); }
+    .accent-red { color: var(--red); }
+    .accent-violet { color: var(--violet); }
+    .accent-amber { color: var(--amber); }
+
+    .mock {
+      min-height: 420px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      background: #090d15;
+      color: #eef2ff;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.22);
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 42px;
+      padding: 0 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .mock-body {
+      display: grid;
+      gap: 14px;
+      padding: 22px;
+    }
+
+    .post {
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.055);
+      padding: 18px;
+    }
+
+    .post h3 {
+      margin-bottom: 8px;
+      font-size: 20px;
+    }
+
+    .post p {
+      color: #b9c4d6;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .progress {
+      display: flex;
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .progress .yes { width: 72%; background: var(--green); }
+    .progress .no { width: 28%; background: var(--red); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 34px;
+    }
+
+    .flow .step {
+      position: relative;
+      min-height: 170px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .num {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      margin-bottom: 18px;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--blue);
+      font-weight: 950;
+    }
+
+    .team {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px;
+      margin-top: 34px;
+    }
+
+    .person {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      gap: 22px;
+      align-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.055);
+      padding: 18px;
+    }
+
+    .person img {
+      width: 128px;
+      height: 128px;
+      object-fit: cover;
+      border: 3px solid rgba(255, 255, 255, 0.18);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .person p {
+      margin-top: 8px;
+      font-size: 15px;
+    }
+
+    .closing h2 {
+      max-width: 1060px;
+      font-size: clamp(40px, 4.55vw, 66px);
+    }
+
+    .closing .team {
+      margin-top: 24px;
+    }
+
+    .closing .person {
+      grid-template-columns: 108px 1fr;
+      padding: 16px;
+    }
+
+    .closing .person img {
+      width: 108px;
+      height: 108px;
+    }
+
+    .footer {
+      position: absolute;
+      right: 34px;
+      bottom: 24px;
+      left: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: rgba(95, 107, 122, 0.8);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .canvas.dark .footer { color: rgba(221, 226, 235, 0.58); }
+
+    .fullscreen-action {
+      position: absolute;
+      top: 36px;
+      right: 42px;
+      z-index: 5;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      padding: 11px 15px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .fullscreen-action:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    :fullscreen .fullscreen-action {
+      display: none;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      margin-bottom: 34px;
+    }
+
+    .brand-lockup img {
+      width: 86px;
+      height: 86px;
+      object-fit: contain;
+      border-radius: 22px;
+    }
+
+    .brand-lockup img.wordmark-logo {
+      width: 230px;
+      height: auto;
+      border-radius: 0;
+    }
+
+    .brand-lockup .kicker {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .brand-lockup .kicker {
+      margin-bottom: 0;
+    }
+
+    .controls {
+      position: fixed;
+      right: 24px;
+      bottom: 20px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 16px 40px rgba(12, 20, 35, 0.12);
+      display: none;
+    }
+
+    .controls button {
+      width: 38px;
+      height: 38px;
+      border: 0;
+      border-radius: 50%;
+      background: #101522;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .counter {
+      min-width: 64px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .notes {
+      position: fixed;
+      left: 24px;
+      bottom: 20px;
+      z-index: 20;
+      max-width: min(560px, calc(100vw - 210px));
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--muted);
+      box-shadow: 0 16px 40px rgba(12, 20, 35, 0.12);
+      font-size: 14px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .notes.visible { display: block; }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .deck { height: auto; }
+      .slide {
+        position: relative;
+        display: none;
+        min-height: 100vh;
+        padding: 18px;
+      }
+      .slide.active { display: grid; }
+      .canvas {
+        width: 100%;
+        min-height: calc(100vh - 36px);
+        aspect-ratio: auto;
+        max-height: none;
+        padding: 28px;
+      }
+      .two, .three, .four, .flow, .team { grid-template-columns: 1fr; }
+      .mock { min-height: 0; }
+      .person { grid-template-columns: 92px 1fr; }
+      .person img { width: 92px; height: 92px; }
+      .footer { position: static; margin-top: 24px; }
+      .notes { display: none !important; }
+    }
+
+    @media print {
+      body { overflow: visible; background: #fff; }
+      .deck { height: auto; }
+      .slide {
+        position: relative;
+        display: grid;
+        opacity: 1;
+        transform: none;
+        page-break-after: always;
+        padding: 0;
+        height: 100vh;
+      }
+      .canvas {
+        width: 100vw;
+        height: 100vh;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .controls, .notes { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-live="polite">
+    <section class="slide active" data-notes="Bonjour, nous sommes Mohamed Aziz Battikh et Malek Ghozzi. Nous allons vous présenter UniPlatform, une application pensée pour regrouper plusieurs besoins concrets de la vie étudiante à la FSM.">
+      <div class="canvas dark">
+        <button class="fullscreen-action" type="button" id="fullscreenBtn">Plein écran</button>
+        <div class="brand-lockup">
+          <img class="wordmark-logo" src="../public/logo-concept-wordmark.svg" alt="Logo UniPlatform">
+          <div class="kicker"><span class="dot"></span> Projet de Fin d'Année 2025/2026</div>
+        </div>
+        <h1>UniPlatform<br><span class="accent-blue">Campus Radar</span></h1>
+        <p style="margin-top: 28px;">Dans ce projet, nous avons développé une plateforme pour centraliser les échanges entre étudiants: publications, signalements, messagerie, missions freelance, administration et assistant IA.</p>
+        <div class="team">
+          <div class="person">
+            <img src="../public/aziz.png" alt="Photo de Mohamed Aziz Battikh">
+            <div>
+              <h3>Mohamed Aziz Battikh</h3>
+              <p>Co-développeur du projet</p>
+            </div>
+          </div>
+          <div class="person">
+            <img src="../public/malek.png" alt="Photo de Malek Ghozzi">
+            <div>
+              <h3>Malek Ghozzi</h3>
+              <p>Co-développeur du projet</p>
+            </div>
+          </div>
+        </div>
+        <div class="footer"><span>UniPlatform</span><span>01 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="L'idée de départ est simple: beaucoup d'informations existent déjà entre étudiants, mais elles sont souvent dispersées et difficiles à retrouver.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Contexte</div>
+        <div class="grid two">
+          <div>
+            <h2>Sur le campus, beaucoup d'informations circulent sans espace central.</h2>
+            <p style="margin-top: 24px;">Les étudiants utilisent plusieurs canaux pour poser des questions, partager des documents, signaler des problèmes ou chercher des opportunités. Cela rend le suivi plus difficile.</p>
+          </div>
+          <div class="grid">
+            <div class="metric"><strong>Temps réel</strong><span>Besoin de réaction rapide</span></div>
+            <div class="metric"><strong>Communauté</strong><span>Décision et entraide collectives</span></div>
+            <div class="metric"><strong>FSM</strong><span>Plateforme centrée campus</span></div>
+          </div>
+        </div>
+        <div class="footer"><span>Contexte du projet</span><span>02 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="La problématique porte donc sur la centralisation, mais aussi sur la sécurité et la simplicité d'utilisation.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Problématique</div>
+        <h2>Comment regrouper les services utiles aux étudiants dans une seule application simple et sécurisée ?</h2>
+        <div class="grid three" style="margin-top: 38px;">
+          <div class="card"><h3>Informations dispersées</h3><p>Les questions, documents et annonces sont souvent répartis entre plusieurs groupes ou discussions.</p></div>
+          <div class="card"><h3>Signalements peu suivis</h3><p>Les incidents du campus sont parfois connus, mais il manque un système clair pour les vérifier et les suivre.</p></div>
+          <div class="card"><h3>Compétences peu visibles</h3><p>Les étudiants ont des compétences utiles, mais il n'existe pas toujours un espace pour les valoriser.</p></div>
+        </div>
+        <div class="footer"><span>Question centrale</span><span>03 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Notre solution est une application web et desktop qui regroupe ces besoins dans un même environnement.">
+      <div class="canvas dark">
+        <div class="kicker"><span class="dot"></span> Notre solution</div>
+        <div class="grid two">
+          <div>
+            <h2>UniPlatform regroupe les usages principaux dans un même espace.</h2>
+            <p style="margin-top: 24px;">L'application contient un fil communautaire, un système de signalement, un espace freelance, une messagerie, un espace d'administration et un assistant IA.</p>
+          </div>
+          <div class="mock">
+            <div class="bar"><span>UniPlatform</span><span>Live</span></div>
+            <div class="mock-body">
+              <div class="post"><h3>Feed étudiant</h3><p>Publications, ressources, votes, commentaires et reposts.</p></div>
+              <div class="post"><h3>Radar FSM</h3><p>Signalements confirmés par la communauté et accessibles à l'administration.</p></div>
+              <div class="post"><h3>Freelance Space</h3><p>Missions, candidatures et profils étudiants.</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="footer"><span>Solution proposée</span><span>04 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Cette slide résume les modules que nous avons développés. Je vais ensuite détailler les plus importants.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Fonctionnalités principales</div>
+        <div class="grid four" style="margin-top: 12px;">
+          <div class="card"><h3 class="accent-blue">Campus Feed</h3><p>Publications, votes, commentaires, reposts, pièces jointes et profils étudiants.</p></div>
+          <div class="card"><h3 class="accent-red">Radar FSM</h3><p>Signalements d'incidents avec vote communautaire oui/non et suivi admin.</p></div>
+          <div class="card"><h3 class="accent-green">Freelance Space</h3><p>Missions, candidatures, budgets, catégories et réseau professionnel étudiant.</p></div>
+          <div class="card"><h3 class="accent-violet">UniAssistant</h3><p>Assistant IA intégré pour aider l'utilisateur sans quitter la plateforme.</p></div>
+        </div>
+        <div class="chips" style="margin-top: 34px;">
+          <span class="chip">Authentification</span>
+          <span class="chip">Profils + badges</span>
+          <span class="chip">Messagerie directe</span>
+          <span class="chip">Demandes d'amis</span>
+          <span class="chip">Administration</span>
+          <span class="chip">Version desktop</span>
+        </div>
+        <div class="footer"><span>Modules métier</span><span>05 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Le Campus Radar sert à transformer un problème observé en signalement visible et vérifiable.">
+      <div class="canvas dark">
+        <div class="kicker"><span class="dot"></span> Focus: Campus Radar</div>
+        <div class="grid two">
+          <div>
+            <h2>Le Campus Radar donne un suivi clair aux problèmes signalés.</h2>
+            <p style="margin-top: 24px;">Un étudiant peut déclarer un incident. Les autres étudiants votent pour confirmer ou non le signalement, puis l'administration peut le consulter et le gérer.</p>
+          </div>
+          <div class="mock">
+            <div class="bar"><span>Radar FSM</span><span>Incident</span></div>
+            <div class="mock-body">
+              <div class="post">
+                <h3>Panne matériel - Labo 4</h3>
+                <p>Signalé par un étudiant. Catégorie: problème matériel.</p>
+                <div class="progress" style="margin-top: 18px;"><span class="yes"></span><span class="no"></span></div>
+                <p style="margin-top: 12px;">72% confirment le signalement</p>
+              </div>
+              <div class="post"><h3>Vue admin</h3><p>Filtrage par type, auteur, votes et suppression si nécessaire.</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="footer"><span>Signalement communautaire</span><span>06 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="L'espace freelance ajoute une partie professionnelle: les étudiants peuvent trouver des missions et montrer leurs compétences.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Focus: Freelance Space</div>
+        <h2>Un espace pour mettre en relation missions et compétences étudiantes.</h2>
+        <div class="flow">
+          <div class="step"><span class="num">1</span><h3>Publier</h3><p>Un client publie une mission avec un budget et une catégorie.</p></div>
+          <div class="step"><span class="num">2</span><h3>Explorer</h3><p>Les étudiants consultent les missions selon leur domaine.</p></div>
+          <div class="step"><span class="num">3</span><h3>Postuler</h3><p>Un étudiant peut envoyer une candidature avec un message court.</p></div>
+          <div class="step"><span class="num">4</span><h3>Suivre</h3><p>Les candidatures et missions restent visibles dans l'application.</p></div>
+        </div>
+        <div class="footer"><span>Économie étudiante</span><span>07 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Nous avons aussi travaillé l'expérience utilisateur pour que l'application soit utilisable au quotidien.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Expérience utilisateur</div>
+        <div class="grid two">
+          <div>
+            <h2>Une interface simple pour un usage régulier.</h2>
+            <p style="margin-top: 24px;">L'application propose un thème clair ou sombre, des profils personnalisés, des badges, un système d'XP et une navigation entre les différents espaces.</p>
+          </div>
+          <ul>
+            <li>Authentification email/mot de passe et profils complets.</li>
+            <li>Votes, commentaires, reposts et indicateurs non lus.</li>
+            <li>Demandes de vérification pour renforcer la confiance.</li>
+            <li>Modération: suspension, raison et durée de bannissement.</li>
+          </ul>
+        </div>
+        <div class="footer"><span>UX et confiance</span><span>08 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Sur le plan technique, le projet est construit avec React et Vite côté interface, Supabase côté backend, et Electron pour la version desktop.">
+      <div class="canvas dark">
+        <div class="kicker"><span class="dot"></span> Architecture technique</div>
+        <h2>Une architecture web moderne avec synchronisation en temps réel.</h2>
+        <div class="grid four" style="margin-top: 34px;">
+          <div class="card"><h3>React + Vite</h3><p>Interface web composée de pages et composants réutilisables.</p></div>
+          <div class="card"><h3>Supabase</h3><p>Base PostgreSQL, authentification, stockage, temps réel et fonctions serverless.</p></div>
+          <div class="card"><h3>Electron</h3><p>Version desktop avec fenêtre personnalisée et système de mise à jour.</p></div>
+          <div class="card"><h3>IA</h3><p>Assistant appelé depuis une Edge Function pour éviter d'exposer les clés côté client.</p></div>
+        </div>
+        <div class="footer"><span>Stack technique</span><span>09 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Le modèle de données est organisé autour du profil utilisateur, qui relie les publications, les votes, les messages et les candidatures.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Modèle de données</div>
+        <div class="grid two">
+          <div>
+            <h2>Le profil étudiant est au centre du modèle de données.</h2>
+            <p style="margin-top: 24px;">Chaque utilisateur possède un profil. Ce profil est relié aux publications, commentaires, votes, signalements, messages, candidatures et notifications.</p>
+          </div>
+          <div class="grid">
+            <div class="card"><h3>Identité</h3><p>profiles, verification_requests, notifications, friendships</p></div>
+            <div class="card"><h3>Communauté</h3><p>posts, comments, votes, reports, report_votes</p></div>
+            <div class="card"><h3>Freelance & messages</h3><p>jobs, job_applications, direct_chats, direct_messages</p></div>
+          </div>
+        </div>
+        <div class="footer"><span>Base Supabase</span><span>10 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="La sécurité repose sur l'authentification, les rôles, les règles d'accès Supabase et la séparation entre actions utilisateur et actions administrateur.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Sécurité et gouvernance</div>
+        <h2>La plateforme distingue les droits utilisateur et administrateur.</h2>
+        <div class="grid three" style="margin-top: 38px;">
+          <div class="card"><h3>Rôles</h3><p>Les actions sensibles sont réservées aux administrateurs.</p></div>
+          <div class="card"><h3>RLS</h3><p>Les règles Supabase limitent l'accès selon l'utilisateur connecté.</p></div>
+          <div class="card"><h3>Modération</h3><p>Les administrateurs peuvent gérer les suspensions, les vérifications et les signalements.</p></div>
+        </div>
+        <div class="footer"><span>Qualité et contrôle</span><span>11 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Pendant la démonstration, je vais suivre ce parcours pour montrer les fonctionnalités sans trop m'éparpiller.">
+      <div class="canvas dark">
+        <div class="kicker"><span class="dot"></span> Scénario de démonstration</div>
+        <h2>Pour la démonstration, nous suivons un parcours simple.</h2>
+        <div class="flow">
+          <div class="step"><span class="num">1</span><h3>Connexion</h3><p>Accéder à un compte étudiant et au profil.</p></div>
+          <div class="step"><span class="num">2</span><h3>Feed</h3><p>Créer une publication et interagir avec le contenu.</p></div>
+          <div class="step"><span class="num">3</span><h3>Radar</h3><p>Déclarer un incident et voter sur un signalement.</p></div>
+          <div class="step"><span class="num">4</span><h3>Freelance</h3><p>Consulter une mission et envoyer une candidature.</p></div>
+        </div>
+        <div class="chips" style="margin-top: 24px;">
+          <span class="chip">5. Assistant IA</span>
+          <span class="chip">6. Command Center admin</span>
+        </div>
+        <div class="footer"><span>Démo soutenance</span><span>12 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Cette partie montre que le projet est fonctionnel, mais qu'il peut encore évoluer avec une meilleure industrialisation.">
+      <div class="canvas">
+        <div class="kicker"><span class="dot"></span> Limites et perspectives</div>
+        <div class="grid two">
+          <div>
+            <h2>Le projet fonctionne, mais plusieurs améliorations restent possibles.</h2>
+            <p style="margin-top: 24px;">La suite logique serait de renforcer la partie production: migrations SQL, tests automatisés, statistiques d'administration et version mobile.</p>
+          </div>
+          <ul>
+            <li>Ajouter les migrations Supabase versionnées dans le dépôt.</li>
+            <li>Renforcer les tests automatisés et la validation des règles RLS.</li>
+            <li>Ajouter un tableau de bord statistique pour l'administration.</li>
+            <li>Prévoir une version mobile ou PWA pour faciliter l'accès.</li>
+          </ul>
+        </div>
+        <div class="footer"><span>Amélioration continue</span><span>13 / 14</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Pour conclure, nous pouvons dire que le projet répond à un besoin concret: centraliser les échanges, suivre les problèmes et valoriser les compétences étudiantes.">
+      <div class="canvas dark closing">
+        <div class="kicker"><span class="dot"></span> Conclusion</div>
+        <h2>UniPlatform centralise des services utiles pour la vie étudiante.</h2>
+        <p style="margin-top: 28px;">Le projet réunit une interface web, une base de données temps réel, des outils communautaires et un espace d'administration pour répondre à des besoins concrets du campus.</p>
+        <div class="team">
+          <div class="person">
+            <img src="../public/aziz.png" alt="Photo de Mohamed Aziz Battikh">
+            <div>
+              <h3>Mohamed Aziz Battikh</h3>
+              <p>Merci pour votre attention.</p>
+            </div>
+          </div>
+          <div class="person">
+            <img src="../public/malek.png" alt="Photo de Malek Ghozzi">
+            <div>
+              <h3>Malek Ghozzi</h3>
+              <p>Questions / Discussion</p>
+            </div>
+          </div>
+        </div>
+        <div class="footer"><span>Questions</span><span>14 / 14</span></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="notes" id="notes"></aside>
+  <nav class="controls" aria-label="Contrôles de présentation">
+    <button type="button" id="prev" aria-label="Slide précédente">‹</button>
+    <span class="counter" id="counter">1 / 14</span>
+    <button type="button" id="next" aria-label="Slide suivante">›</button>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const counter = document.getElementById('counter');
+    const notes = document.getElementById('notes');
+    let index = Number(new URLSearchParams(location.search).get('slide') || 1) - 1;
+
+    function clamp(value) {
+      return Math.max(0, Math.min(slides.length - 1, value));
+    }
+
+    function render() {
+      index = clamp(index);
+      slides.forEach((slide, slideIndex) => slide.classList.toggle('active', slideIndex === index));
+      counter.textContent = `${index + 1} / ${slides.length}`;
+      notes.textContent = slides[index].dataset.notes || '';
+      history.replaceState(null, '', `#slide-${index + 1}`);
+    }
+
+    function go(delta) {
+      index = clamp(index + delta);
+      render();
+    }
+
+    document.getElementById('prev').addEventListener('click', () => go(-1));
+    document.getElementById('next').addEventListener('click', () => go(1));
+    document.getElementById('fullscreenBtn')?.addEventListener('click', () => {
+      document.documentElement.requestFullscreen?.();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (['ArrowRight', 'PageDown', ' '].includes(event.key)) {
+        event.preventDefault();
+        go(1);
+      }
+      if (['ArrowLeft', 'PageUp', 'Backspace'].includes(event.key)) {
+        event.preventDefault();
+        go(-1);
+      }
+      if (event.key.toLowerCase() === 'n') {
+        notes.classList.toggle('visible');
+      }
+      if (event.key.toLowerCase() === 'f') {
+        document.documentElement.requestFullscreen?.();
+      }
+    });
+
+    if (location.hash.startsWith('#slide-')) {
+      const fromHash = Number(location.hash.replace('#slide-', ''));
+      if (!Number.isNaN(fromHash)) index = fromHash - 1;
+    }
+
+    render();
+  </script>
+</body>
+</html>
