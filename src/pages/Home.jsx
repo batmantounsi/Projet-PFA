@@ -579,7 +579,7 @@ export default function Home() {
           <motion.div style={{ y: yFast }} className="absolute top-[80%] left-[5%] sm:left-[10%] z-10 hidden sm:block">
             <motion.div animate={{ y: [0, -15, 0] }} transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }} className="p-3 sm:p-4 bg-[#11131A]/90 backdrop-blur-xl border border-gray-800 rounded-2xl shadow-2xl flex items-center gap-3">
               <img src="/malek.png" onError={(e) => e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Malek"} className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-[var(--accent)] object-cover" alt="Malek" />
-              <div><p className="text-xs sm:text-sm font-bold text-white">Malek B.</p><p className="text-[9px] sm:text-[10px] text-[var(--accent)] font-bold">Niveau 12</p></div>
+              <div><p className="text-xs sm:text-sm font-bold text-white">Malek Ghozzi</p><p className="text-[9px] sm:text-[10px] text-[var(--accent)] font-bold">Niveau 12</p></div>
             </motion.div>
           </motion.div>
 

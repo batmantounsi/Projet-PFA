@@ -435,6 +435,21 @@
       height: 108px;
     }
 
+    .title-slide .team {
+      margin-top: 22px;
+    }
+
+    .title-slide .person {
+      grid-template-columns: 96px 1fr;
+      gap: 18px;
+      padding: 14px;
+    }
+
+    .title-slide .person img {
+      width: 96px;
+      height: 96px;
+    }
+
     .footer {
       position: absolute;
       right: 34px;
@@ -482,7 +497,7 @@
       display: flex;
       align-items: center;
       gap: 26px;
-      margin-bottom: 34px;
+      margin-bottom: 16px;
     }
 
     .brand-lockup img {
@@ -505,6 +520,27 @@
 
     .brand-lockup .kicker {
       margin-bottom: 0;
+    }
+
+    .hero-title {
+      display: grid;
+      gap: 0;
+      align-items: start;
+    }
+
+    .hero-title img {
+      width: min(620px, 48vw);
+      height: auto;
+      display: block;
+    }
+
+    .hero-title span {
+      display: block;
+      color: var(--blue);
+      font-size: clamp(54px, 6.4vw, 88px);
+      line-height: 0.94;
+      letter-spacing: 0;
+      font-weight: 950;
     }
 
     .controls {
@@ -615,13 +651,15 @@
 <body>
   <main class="deck" aria-live="polite">
     <section class="slide active" data-notes="Bonjour, nous sommes Mohamed Aziz Battikh et Malek Ghozzi. Notre projet s'appelle UniPlatform. C'est une plateforme pensée pour la vie étudiante à la FSM.">
-      <div class="canvas dark">
+      <div class="canvas dark title-slide">
         <button class="fullscreen-action" type="button" id="fullscreenBtn">Plein écran</button>
         <div class="brand-lockup">
-          <img class="wordmark-logo" src="../public/logo-concept-wordmark.svg" alt="Logo UniPlatform">
           <div class="kicker"><span class="dot"></span> Projet de Fin d'Année 2025/2026</div>
         </div>
-        <h1>UniPlatform<br><span class="accent-blue">Campus Radar</span></h1>
+        <div class="hero-title" aria-label="UniPlatform Campus Radar">
+          <img src="../public/logo-concept-wordmark.svg" alt="UniPlatform">
+          <span></span>
+        </div>
         <p style="margin-top: 28px;">Dans ce projet, nous avons développé une plateforme pour centraliser les échanges entre étudiants: publications, signalements, messagerie, missions freelance, administration et assistant IA.</p>
         <div class="team">
           <div class="person">
@@ -904,17 +942,18 @@
             <img src="../public/aziz.png" alt="Photo de Mohamed Aziz Battikh">
             <div>
               <h3>Mohamed Aziz Battikh</h3>
-              <p>Merci pour votre attention.</p>
+              <p></p>
             </div>
           </div>
           <div class="person">
             <img src="../public/malek.png" alt="Photo de Malek Ghozzi">
             <div>
               <h3>Malek Ghozzi</h3>
-              <p>Questions / Discussion</p>
+              <p></p>
             </div>
           </div>
         </div>
+        <h2 style="margin: 100px ;margin-left: 400px;">Merci pour votre attention</h2>
         <div class="footer"><span>Questions</span><span>16 / 16</span></div>
       </div>
     </section>
